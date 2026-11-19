@@ -25,7 +25,7 @@ export function ContratoTab({ proyecto }: { proyecto: ProyectoDetalle }) {
       )}
 
       {proyecto.contratos.length === 0 ? (
-        <p className="text-sm text-white/30">Sin contrato todavía. Se genera solo al marcar el proyecto como entregado (solo beats personalizados), o puedes crearlo a mano en Cotizaciones.</p>
+        <p className="text-sm text-white/30">Sin contrato todavía. Un EP o álbum nace con un borrador por rola; un beat personalizado lo genera al marcar el proyecto como entregado. También puedes crearlo a mano en Cotizaciones.</p>
       ) : (
         <div className="space-y-2">
           {proyecto.contratos.map((c) => (
@@ -33,8 +33,8 @@ export function ContratoTab({ proyecto }: { proyecto: ProyectoDetalle }) {
               <div className="flex items-center gap-3 min-w-0">
                 <FileText size={18} className="text-white/30 shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-white text-sm truncate">{c.folio ?? "Sin folio"}</p>
-                  <p className="text-white/40 text-xs">{money(c.monto)} {c.moneda ?? "MXN"}</p>
+                  <p className="text-white text-sm truncate">{c.concepto ?? c.folio ?? "Sin folio"}</p>
+                  <p className="text-white/40 text-xs">{c.concepto ? `${c.folio ?? "Sin folio"} · ` : ""}{money(c.monto)} {c.moneda ?? "MXN"}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3 shrink-0">

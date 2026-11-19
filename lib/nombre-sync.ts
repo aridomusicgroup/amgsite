@@ -1,6 +1,7 @@
 import "server-only";
 import { registrarActividad } from "@/lib/actividad";
 import { anclarCarpeta, type CarpetaPendiente } from "@/lib/carpeta-reaper";
+import { reetiquetarRola } from "@/lib/contrato-borrador";
 
 /**
  * Un mismo trabajo tiene nombre en tres lugares: el proyecto (`titulo`), la
@@ -37,6 +38,25 @@ export interface ResultadoNombre {
 async function proyectosDeLaVenta(sb: SB, ventaId: string): Promise<number> {
   const { count } = await sb.from("proyectos").select("id", { count: "exact", head: true }).eq("venta_id", ventaId);
   return count ?? 0;
+}
+
+/**
+ * Renombra los contratos en borrador de un proyecto o de una venta. Los de ROLA
+ * ("LA KHABALAH (tema de TRiP MX)") sólo cambian el nombre del disco y conservan
+ * el de la rola: antes todos quedaban con el mismo concepto y nadie sabía cuál
+ * era cuál. Un contrato sin concepto no se toca.
+ */
+async function renombrarBorradores(sb: SB, col: "proyecto_id" | "venta_id", val: string, nombre: string): Promise<number> {
+  const { data: borradores } = await sb.from("contratos").select("id, concepto").eq(col, val).eq("estado", "borrador");
+  let cambiados = 0;
+  for (const c of (borradores ?? []) as { id: string; concepto: string | null }[]) {
+    if (c.concepto == null) continue;
+    const nuevo = reetiquetarRola(c.concepto, nombre) ?? nombre;
+    if (nuevo === c.concepto) continue;
+    const { data } = await sb.from("contratos").update({ concepto: nuevo }).eq("id", c.id).select("id");
+    cambiados += data?.length ?? 0;
+  }
+  return cambiados;
 }
 
 export async function propagarNombre(
@@ -98,9 +118,7 @@ export async function propagarNombre(
     let contratos = 0;
     for (const [col, val] of [["proyecto_id", proyectoId], ["venta_id", ventaId]] as const) {
       if (!val) continue;
-      const { data } = await sb.from("contratos").update({ concepto: n })
-        .eq(col, val).eq("estado", "borrador").neq("concepto", n).select("id");
-      contratos += data?.length ?? 0;
+      contratos += await renombrarBorradores(sb, col, val, n);
     }
     if (contratos) en.push(contratos > 1 ? "los contratos en borrador" : "el contrato en borrador");
 

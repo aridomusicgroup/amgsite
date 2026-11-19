@@ -1068,7 +1068,7 @@ export async function getProyectos(): Promise<Proyecto[]> {
 
 // ─── Detalle completo de un proyecto (vista 360°) ────────────────────────────
 export interface PagoProyecto { id: string; fecha: string; monto_mxn: number; medio_pago: string | null; tipo: string | null }
-export interface ContratoResumen { id: string; folio: string | null; estado: string; monto: number; moneda: string | null; created_at: string }
+export interface ContratoResumen { id: string; folio: string | null; concepto: string | null; estado: string; monto: number; moneda: string | null; created_at: string }
 export interface CotizacionResumen { id: string; folio: string | null; estado: string; created_at: string }
 /** Un archivo ya subido a Drive. Ojo: NO es una lista de strings — el script
  *  guarda `{id, url, archivo}` por archivo, y tratarlo como texto pintaba
@@ -1215,7 +1215,7 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
     ventaId
       ? sb.from("ventas").select("id, total_mxn, fecha, moneda").eq("id", ventaId).single()
       : Promise.resolve({ data: null as { id: string; total_mxn: number; fecha: string | null; moneda: string | null } | null }),
-    sb.from("contratos").select("id, folio, estado, monto, moneda, created_at").eq("proyecto_id", id).order("created_at", { ascending: false }),
+    sb.from("contratos").select("id, folio, concepto, estado, monto, moneda, created_at").eq("proyecto_id", id).order("created_at", { ascending: false }),
     cotizacionId
       ? sb.from("cotizaciones").select("id, folio, estado, created_at").eq("id", cotizacionId).single()
       : Promise.resolve({ data: null as { id: string; folio: string | null; estado: string; created_at: string } | null }),
@@ -1380,7 +1380,7 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
     contactoTelefono: contactoRaw?.telefono ?? null,
     pagos,
     contratos: (contratosRes.data ?? []).map((c) => ({
-      id: c.id as string, folio: (c.folio as string | null) ?? null, estado: c.estado as string,
+      id: c.id as string, folio: (c.folio as string | null) ?? null, concepto: (c.concepto as string | null) ?? null, estado: c.estado as string,
       monto: Number(c.monto) || 0, moneda: (c.moneda as string | null) ?? null, created_at: c.created_at as string,
     })),
     cotizacion: cotizacionRes.data

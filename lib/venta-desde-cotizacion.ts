@@ -3,6 +3,7 @@ import { proyectoNaceBloqueado } from "@/lib/acuerdos/produccion-server";
 import { armarTemas } from "@/lib/armar-proyecto";
 import { temasDeCotizacion } from "@/lib/temas";
 import { crearPedidoDeProyecto } from "@/lib/pedido-sync";
+import { crearContratosDeRolas } from "@/lib/contrato-borrador-server";
 import { crearPagosMusicoPendientes, resolverElegidos } from "@/lib/musicos-sync";
 import { habilitarPortal } from "@/lib/musico-asignar";
 import { registrarActividad } from "@/lib/actividad";
@@ -284,6 +285,8 @@ export async function crearVentaDesdeCotizacionPagada(
           if (elegidos.length) await habilitarPortal(sb, proy.id, elegidos, porInstrumento, "stripe");
         }
         try { await crearPedidoDeProyecto(sb, proy.id); } catch { /* pedido-sync best-effort */ }
+        // Un EP/álbum nace con un contrato en borrador por rola (nunca lanza).
+        await crearContratosDeRolas(sb, proy.id, "stripe");
         proyectoFolio = proyectoFolioGen;
       }
     } catch (e) {
