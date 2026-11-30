@@ -1656,7 +1656,7 @@ function ConvertirVentaModal({ cotizacion: c, onClose, tcSugerido, equipo, temaT
             {MEDIOS_PAGO.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
         </Field>
-        <Field label="Anticipo (opcional)"><input type="number" min={0} value={anticipo} onChange={(e) => setAnticipo(Number(e.target.value) || 0)} className="input" /></Field>
+        <Field label="Anticipo (0 = ya pagó todo)"><input type="number" min={0} value={anticipo} onChange={(e) => setAnticipo(Number(e.target.value) || 0)} className="input" /></Field>
       </div>
       <Field label="Quién cerró (opcional)"><input value={quienCerro} onChange={(e) => setQuienCerro(e.target.value)} className="input" placeholder="Eliud, Rocha…" /></Field>
       {pideOrigen ? (

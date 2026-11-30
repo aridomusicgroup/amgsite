@@ -152,6 +152,12 @@ export function NuevaVentaForm({ beats, clientes = [], tcSugerido = TIPO_CAMBIO_
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // «Anticipo (parcial)» sin un anticipo real se registraría como PAGADA COMPLETA
+    // (el servidor lee anticipo 0 o ≥ total como "pagó todo"): aquí se exige el monto.
+    if (f.estado_pago === "anticipo" && !(anticipoNum > 0 && anticipoNum < totalNum)) {
+      setError("Con «Anticipo (parcial)» el anticipo debe ser mayor a 0 y menor al total. Si ya pagó todo, elige «Pagado completo».");
+      return;
+    }
     setSaving(true);
     setError(null);
     setOk(null);

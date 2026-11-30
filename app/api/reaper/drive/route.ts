@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { carpetaDelProyecto } from "@/lib/proyecto-carpeta";
 import { buscarOCrearCarpeta, tokenParaNavegador, diagnosticoDrive } from "@/lib/drive-oauth";
 import { alarmaDrive } from "@/lib/drive-alarma";
+import { esCadenaStems, sufijoCarpetaStems, type CadenaStems } from "@/lib/render-opciones";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -88,7 +89,9 @@ export async function POST(req: NextRequest) {
       ? await buscarOCrearCarpeta("MUSICOS", carpeta)
       : tipo === "previo"
         ? await buscarOCrearCarpeta("PREVIOS", carpeta)
-        : await entregables(carpeta, tipo, nombreBase, b.sinFx === true);
+        // `cadena` sólo cuenta si es uno de los niveles conocidos: cualquier otra cosa
+        // cae en la carpeta de siempre, que es donde el script la renderizó.
+        : await entregables(carpeta, tipo, nombreBase, b.sinFx === true, esCadenaStems(b.cadena) ? b.cadena : null);
   if (!destino) return NextResponse.json({ error: "No se pudo crear la carpeta de destino." }, { status: 502 });
 
   return NextResponse.json({
@@ -100,11 +103,19 @@ export async function POST(req: NextRequest) {
 
 /**
  * ENTREGABLES, y para stems una subcarpeta propia — igual que en el disco.
- * Los stems sin FX van en otra: tienen los mismos nombres de archivo que los
- * procesados y Drive reemplaza por nombre dentro de una carpeta.
+ * Los stems sin FX y los que pasan por la cadena de bus van cada uno en la suya:
+ * tienen los mismos nombres de archivo que los procesados de siempre y Drive
+ * reemplaza por nombre dentro de una carpeta (pisaría los que el cliente ya tiene).
+ * El sufijo es el mismo que usa el script en el disco.
  */
-async function entregables(carpeta: string, tipo: string, nombreBase: string | null, sinFx: boolean): Promise<string | null> {
+async function entregables(
+  carpeta: string,
+  tipo: string,
+  nombreBase: string | null,
+  sinFx: boolean,
+  cadena: CadenaStems | null,
+): Promise<string | null> {
   const ent = await buscarOCrearCarpeta("ENTREGABLES", carpeta);
   if (!ent || tipo !== "stems") return ent;
-  return buscarOCrearCarpeta(`${(nombreBase || "PROYECTO").toUpperCase()} STEMS${sinFx ? " SIN FX" : ""}`, ent);
+  return buscarOCrearCarpeta(`${(nombreBase || "PROYECTO").toUpperCase()} STEMS${sufijoCarpetaStems({ sinFx, cadena })}`, ent);
 }

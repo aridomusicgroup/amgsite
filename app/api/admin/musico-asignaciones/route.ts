@@ -5,6 +5,7 @@ import { registrarActividad } from "@/lib/actividad";
 import { makeTokenMusico } from "@/lib/musico-auth";
 import { asignacionMusicoEmail } from "@/lib/emails";
 import { DOMAINS } from "@/lib/site";
+import { otrosTemasCon } from "@/lib/instrumento-grabar";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -126,6 +127,8 @@ export async function POST(req: NextRequest) {
   const instrumento = String(b.instrumento || "").trim();
   const nota = String(b.nota || "").trim().slice(0, MAX_NOTA) || null;
   const avisar = b.avisar !== false;
+  // Sólo en un tema de EP/álbum: también en los demás temas que llevan ese instrumento.
+  const enTodos = b.en_todos_los_temas === true;
 
   if (!musicoId || !proyectoId) return NextResponse.json({ error: "Falta el músico o el proyecto." }, { status: 400 });
   if (!instrumento) return NextResponse.json({ error: "Dile qué instrumento va a grabar." }, { status: 400 });
@@ -147,28 +150,44 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: `${m.nombre} no tiene correo registrado. Agrégaselo en Ajustes → Músicos.` }, { status: 409 });
   }
 
+  const destino = await destinos(sb, { proyectoId, tareaId, instrumento, musicoId, enTodos });
+  if ("error" in destino) return NextResponse.json({ error: destino.error }, { status: 400 });
+
+  const fila = (tarea: string | null) =>
+    ({ musico_id: musicoId, proyecto_id: proyectoId, tarea_id: tarea, instrumento, nota, creado_por: actor });
   const { data: creada, error } = await sb.from("musico_asignaciones")
-    .insert({ musico_id: musicoId, proyecto_id: proyectoId, tarea_id: tareaId, instrumento, nota, creado_por: actor })
+    .insert(fila(tareaId))
     .select("id")
     .single();
   if (error) {
     // El índice único (musico_id, tarea_id) evita asignar dos veces lo mismo.
     const dup = /duplicate key|unique/i.test(error.message);
+    const donde = destino.esTema ? "ese tema" : "esa tarea";
     return NextResponse.json(
-      { error: dup ? `${m.nombre} ya está asignado a esa tarea.` : error.message },
+      { error: dup ? `${m.nombre} ya está asignado a ${donde}.` : error.message },
       { status: dup ? 409 : 500 },
     );
   }
 
+  // Los demás temas, uno por uno: si alguno choca con el índice único (lo
+  // asignaron en otra ventana mientras tanto) se salta sin tumbar el resto.
+  const temas = [...destino.temas];
+  for (const otro of destino.otros) {
+    const { error: e } = await sb.from("musico_asignaciones").insert(fila(otro.id));
+    if (!e) temas.push(otro.titulo);
+  }
+
   const { data: proy } = await sb.from("proyectos").select("titulo").eq("id", proyectoId).maybeSingle();
+  const tituloProyecto = (proy?.titulo as string) ?? "una producción";
 
   await registrarActividad(sb, {
     tipo: "musico_asignado",
-    titulo: `${m.nombre} va a grabar ${instrumento}`,
+    titulo: `${m.nombre} va a grabar ${instrumento}`
+      + (temas.length > 1 ? ` en ${temas.length} temas` : temas.length === 1 ? ` · ${temas[0]}` : ""),
     actor,
     proyecto_id: proyectoId,
     tarea_id: tareaId,
-    meta: { musico: m.nombre, instrumento },
+    meta: { musico: m.nombre, instrumento, ...(temas.length ? { temas } : {}) },
   });
 
   let avisado: string | null = null;
@@ -178,14 +197,63 @@ export async function POST(req: NextRequest) {
     const enlace = `${DOMAINS.main}/musico/entrar?token=${makeTokenMusico(musicoId, 60 * 24 * 7)}`;
     avisado = await enviar(String(m.email), {
       nombre: String(m.nombre),
-      cancion: (proy?.titulo as string) ?? "una producción",
+      // En un EP, qué canciones: con sólo el nombre del disco no sabe cuál le toca.
+      cancion: temas.length ? `${tituloProyecto} · ${temas.join(", ")}` : tituloProyecto,
       instrumento,
       nota,
       enlace,
     });
   }
 
-  return NextResponse.json({ ok: true, id: creada.id, avisado, sinPortal: !conPortal });
+  return NextResponse.json({ ok: true, id: creada.id, avisado, sinPortal: !conPortal, temas });
+}
+
+/**
+ * Dónde queda la asignación.
+ *
+ * Proyecto normal: la tarea tal cual. Tema de EP/álbum: el tema (la subtarea
+ * "Grabar X" no tiene liga con músicos; el instrumento de la asignación es lo
+ * que la casa con ella) y, si se pidió, los demás temas que llevan ese
+ * instrumento y donde ese músico todavía no está.
+ *
+ * De paso comprueba que la tarea sea de ESTE proyecto: el id viene del navegador.
+ */
+async function destinos(
+  sb: ReturnType<typeof supabaseAdmin>,
+  d: { proyectoId: string; tareaId: string | null; instrumento: string; musicoId: string; enTodos: boolean },
+): Promise<{ error: string } | { esTema: boolean; temas: string[]; otros: { id: string; titulo: string }[] }> {
+  if (!d.tareaId) return { esTema: false, temas: [], otros: [] };
+
+  const { data: t } = await sb.from("proyecto_tareas")
+    .select("id, titulo, es_cancion, proyecto_id").eq("id", d.tareaId).maybeSingle();
+  if (!t || t.proyecto_id !== d.proyectoId) return { error: "Esa tarea no es de este proyecto." };
+  if (!t.es_cancion) return { esTema: false, temas: [], otros: [] };
+
+  const propio = { esTema: true, temas: [String(t.titulo)] };
+  if (!d.enTodos) return { ...propio, otros: [] };
+
+  const { data: temas } = await sb.from("proyecto_tareas")
+    .select("id, titulo, es_cancion, orden").eq("proyecto_id", d.proyectoId).eq("es_cancion", true).order("orden");
+  const ids = (temas ?? []).map((x) => x.id as string);
+  if (!ids.length) return { ...propio, otros: [] };
+
+  const [{ data: subs }, { data: suyas }] = await Promise.all([
+    sb.from("proyecto_subtareas").select("tarea_id, titulo").in("tarea_id", ids),
+    sb.from("musico_asignaciones").select("musico_id, tarea_id, instrumento")
+      .eq("proyecto_id", d.proyectoId).eq("musico_id", d.musicoId),
+  ]);
+  const conPasos = (temas ?? []).map((x) => ({
+    id: x.id as string,
+    titulo: String(x.titulo),
+    es_cancion: true,
+    subtareas: (subs ?? []).filter((s) => s.tarea_id === x.id).map((s) => ({ titulo: String(s.titulo) })),
+  }));
+  const asignadas = (suyas ?? []).map((a) => ({
+    musico_id: a.musico_id as string, tarea_id: a.tarea_id as string | null, instrumento: String(a.instrumento),
+  }));
+  const otros = otrosTemasCon(conPasos, asignadas, d.tareaId, d.instrumento, d.musicoId)
+    .map((x) => ({ id: x.id, titulo: x.titulo }));
+  return { ...propio, otros };
 }
 
 // ── DELETE: quitar la asignación ──

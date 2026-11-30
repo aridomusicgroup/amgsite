@@ -7,6 +7,78 @@ const MAX_PISTAS = 200;
 const RE_GUID_PISTA = /^\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}$/i;
 const MAX_NOMBRE_PISTA = 120;
 
+export type CadenaStems = NonNullable<OpcionesRender["cadena"]>;
+
+/**
+ * Niveles de "stems con cadena de bus". Deben coincidir con `CADENAS` de
+ * reaper-sync/render.js: un valor que el script no conoce lo deja pasar como si
+ * no se hubiera pedido nada, y el cliente recibiría stems sin la cadena.
+ */
+export const CADENAS_STEMS: readonly CadenaStems[] = ["color", "completa"];
+
+export function esCadenaStems(v: unknown): v is CadenaStems {
+  return typeof v === "string" && (CADENAS_STEMS as readonly string[]).includes(v);
+}
+
+/**
+ * Cuánto tarda un stem con cadena de bus. Medido el 2026-11-20 en un proyecto real
+ * (SIN MIEDO, 212 s, 11 stems, sin doble): con esta fuente REAPER hace UNA PASADA
+ * COMPLETA por stem, ~2.7 min cada una (los stems de siempre salen todos juntos, 12
+ * en 139 s). Redondeado a 3; el render doble lo duplica.
+ *
+ * Deben coincidir con `MIN_POR_STEM_CADENA` y `LIMITE_CADENA_MIN` de
+ * reaper-sync/render.js. El límite existe porque reaper-sync cierra su proceso a los
+ * 28 min, justo después del render y antes de marcar el job como terminado: uno más
+ * largo termina en error aunque los archivos ya estén en disco (ver el comentario
+ * en render.js).
+ */
+export const MIN_POR_STEM_CADENA = 3;
+export const LIMITE_CADENA_MIN = 24;
+
+/** Minutos estimados de unos stems con cadena. */
+export function minutosCadena(nStems: number, doble: boolean): number {
+  return nStems * MIN_POR_STEM_CADENA * (doble ? 2 : 1);
+}
+
+/**
+ * Lo que se le agrega al nombre de la carpeta de stems según la variante. Es el
+ * mismo que `sufijoStems` de reaper-sync/render.js: el script renderiza en
+ * "<TEMA> STEMS<sufijo>" y Drive debe subir a la carpeta del mismo nombre. Cada
+ * variante tiene la suya porque los archivos se llaman igual y Drive REEMPLAZA
+ * por nombre dentro de una carpeta: sin esto un juego pisaría al que el cliente
+ * ya tiene.
+ */
+export function sufijoCarpetaStems({ sinFx, cadena }: { sinFx?: boolean; cadena?: string | null }): string {
+  if (sinFx) return " SIN FX";
+  if (cadena === "color") return " BUS";
+  if (cadena === "completa") return " BUS COMPLETO";
+  return "";
+}
+
+/**
+ * Las pistas que de verdad salen como stem. Con cadena, los retornos de FX
+ * (reverbs, delays) no se exportan aparte: cada fuente ya lleva su propio envío
+ * dentro de su stem y entregarlos también los contaría dos veces.
+ *
+ * Un nombre que también lleva una pista que NO es retorno se conserva: el script
+ * elige por nombre, así que de todos modos saldrían las dos.
+ */
+export function pistasEfectivas(
+  pistas: readonly { nombre: string; retorno?: boolean }[],
+  marcadas: ReadonlySet<string>,
+  cadena: string | null | undefined,
+): string[] {
+  if (!cadena) return [...marcadas];
+  const soloRetorno = nombresSoloRetorno(pistas);
+  return [...marcadas].filter((n) => !soloRetorno.has(n));
+}
+
+/** Los nombres que llevan únicamente pistas de retorno de FX (ver `pistasEfectivas`). */
+export function nombresSoloRetorno(pistas: readonly { nombre: string; retorno?: boolean }[]): Set<string> {
+  const conOtras = new Set(pistas.filter((p) => !p.retorno).map((p) => p.nombre));
+  return new Set(pistas.filter((p) => p.retorno && !conOtras.has(p.nombre)).map((p) => p.nombre));
+}
+
 /**
  * Valida lo que eligió el usuario en el cuadro de opciones.
  *
@@ -52,6 +124,15 @@ export function leerOpciones(raw: unknown): { ok: true; op: OpcionesRender | nul
   // "no se eligió" (que en stems significa sí, como siempre).
   if (typeof b.doble === "boolean") op.doble = b.doble;
   if (b.sinFx === true) op.sinFx = true;
+  // Estricto a propósito: un valor que el script no reconoce no falla, lo ignora,
+  // y se entregarían stems sin la cadena pidiéndolos con ella.
+  if (b.cadena !== undefined && b.cadena !== null) {
+    if (!esCadenaStems(b.cadena)) return { ok: false, error: "La cadena de bus elegida no es válida." };
+    op.cadena = b.cadena;
+  }
+  if (op.cadena && op.sinFx) {
+    return { ok: false, error: "Stems sin FX y stems con cadena de bus se contradicen: sin FX apaga justo la cadena. Elige una." };
+  }
 
   if (b.musicoId) op.musicoId = String(b.musicoId).trim();
   if (b.bpm !== undefined && b.bpm !== null && b.bpm !== "") op.bpm = Number(b.bpm);
@@ -109,6 +190,23 @@ export function leerOpciones(raw: unknown): { ok: true; op: OpcionesRender | nul
       silenciar.push({ id, nombre: nombre || id });
     }
     if (silenciar.length) op.silenciar = silenciar;
+  }
+
+  // Con cadena cada stem es una pasada de REAPER: lo que no cabe en el tiempo se
+  // niega aquí, no a mitad del render. En stems, sin `doble` explícito el script lo
+  // prende solo, así que cuenta como doble.
+  if (op.cadena && op.pistas) {
+    const doble = op.doble ?? true;
+    const min = minutosCadena(op.pistas.length, doble);
+    if (min > LIMITE_CADENA_MIN) {
+      return {
+        ok: false,
+        error:
+          `Con cadena cada stem es una pasada completa de REAPER (~${MIN_POR_STEM_CADENA} min${doble ? ", el render doble lo duplica" : ""}): ` +
+          `${op.pistas.length} stems ≈ ${min} min, y un render no debe pasar de ${LIMITE_CADENA_MIN}. ` +
+          `${doble ? "Quita el render doble o elige menos pistas." : "Elige menos pistas."}`,
+      };
+    }
   }
 
   // `entrega` NUNCA se lee del navegador: la pone el servidor al armar el lote.

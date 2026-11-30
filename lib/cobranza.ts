@@ -5,6 +5,7 @@ import { DOMAINS } from "@/lib/site";
 import { LABEL_COMISION_INTL } from "@/lib/comision-internacional";
 import { comisionIntlDeSaldo } from "@/lib/comision-intl-server";
 import { saldoRecordatorioEmail, saldoAcomodoEmail, saldoCierreEmail } from "@/lib/emails";
+import { esVentaDeCheckout } from "@/lib/fidelidad";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
@@ -202,15 +203,18 @@ export async function saldoDeVenta(sb: SB, ventaId: string): Promise<SaldoVenta 
   ]);
   if (!v) return null;
   const total = Number(v.total_mxn) || 0;
-  const tienePagos = (pagos ?? []).length > 0;
-  const cobrado = tienePagos
+  const hayPagos = (pagos ?? []).length > 0;
+  const cobrado = hayPagos
     ? (pagos ?? []).reduce((a: number, p: { monto_mxn: number }) => a + (Number(p.monto_mxn) || 0), 0)
     : total;
   return {
     total,
     cobrado,
     saldo: Math.max(0, Math.round((total - cobrado) * 100) / 100),
-    tienePagos,
+    // Una venta de Checkout de Stripe (folio WEB-cs_…) cobra el 100% al momento y no
+    // lleva renglón en `pagos`: sin esto la entrega le diría al cliente que debe todo
+    // aunque Stripe ya cobró. Cuenta como "pago comprobado" sin escribir nada.
+    tienePagos: hayPagos || esVentaDeCheckout(v.folio as string | null),
     folio: (v.folio as string) || "Venta",
     concepto: String(v.beat_nombre || v.tipo || "tu producción"),
     moneda: String(v.moneda || "MXN").toUpperCase(),

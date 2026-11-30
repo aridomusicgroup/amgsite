@@ -157,6 +157,8 @@ export function EnCurso({ job }: { job: RenderJob }) {
   const etiquetas = [
     job.opciones?.doble === true && "doble",
     job.opciones?.sinFx === true && "sin FX",
+    job.opciones?.cadena === "color" && "cadena con color",
+    job.opciones?.cadena === "completa" && "cadena completa",
     (job.opciones?.silenciar?.length ?? 0) > 0 && `${job.opciones?.silenciar?.length} silenciado(s)`,
   ].filter(Boolean).join(", ");
 

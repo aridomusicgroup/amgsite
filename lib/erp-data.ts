@@ -888,6 +888,11 @@ export interface Proyecto {
   titulo: string; tipo: string | null; estado: string; prioridad: string;
   contacto: string | null; contacto_id: string | null;
   venta_id: string | null; ventaTotal: number; ventaSaldo: number;
+  /**
+   * La venta no tiene ni un renglón en `pagos`. `ventaSaldo` la da por cobrada (regla del panel),
+   * pero la entrega NO: ahí cuenta como que falta todo. La tarjeta lo avisa en vez de decir "pagado".
+   */
+  ventaSinPagos: boolean;
   responsable: string | null; responsable_id: string | null;
   responsables: string[]; responsablesNombres: string[];
   fecha_inicio: string | null; fecha_entrega: string | null; fecha_entrega_real: string | null;
@@ -1045,6 +1050,7 @@ export async function getProyectos(): Promise<Proyecto[]> {
       contacto: ((p.contactos as any)?.nombre ?? null) as string | null,
       contacto_id: (p.contacto_id as string | null) ?? null,
       venta_id: ventaId, ventaTotal: total, ventaSaldo: Math.max(0, total - cobrado),
+      ventaSinPagos: ventaId ? !tienePagos.has(ventaId) : false,
       responsable_id: rid, responsable: rid ? equipoMap.get(rid) ?? null : null,
       responsables: respIds, responsablesNombres: respNombres,
       fecha_inicio: p.fecha_inicio as string | null, fecha_entrega: p.fecha_entrega as string | null,
@@ -1359,6 +1365,7 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
     titulo: p.titulo as string, tipo: p.tipo as string | null, estado: p.estado as string, prioridad: (p.prioridad as string) || "media",
     contacto: contactoRaw?.nombre ?? null, contacto_id: (p.contacto_id as string | null) ?? null,
     venta_id: ventaId, ventaTotal, ventaSaldo,
+    ventaSinPagos: Boolean(venta) && pagos.length === 0,
     responsable_id: rid, responsable: rid ? equipoMap.get(rid) ?? null : null,
     responsables: respIds, responsablesNombres: respNombres,
     fecha_inicio: p.fecha_inicio as string | null, fecha_entrega: fechaEntrega,

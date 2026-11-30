@@ -43,6 +43,10 @@ export interface PistaRpp {
   silenciada: boolean;
   /** Nivel de anidamiento, para dibujar los grupos. */
   profundidad: number;
+  /** Es la carpeta de retornos de FX (reverbs, delays) o cuelga de ella. Con
+   *  cadena de bus cada fuente ya lleva su reverb dentro, así que no se exportan
+   *  aparte. `undefined` en filas publicadas antes de este dato. */
+  retorno?: boolean;
 }
 
 export interface MarcadorRpp {
@@ -114,6 +118,12 @@ export interface OpcionesRender {
   /** Sólo en 'stems': todos los plugins de efectos apagados (los instrumentos
    *  virtuales se respetan). Salen en su propia carpeta "… STEMS SIN FX". */
   sinFx?: boolean;
+  /** Sólo en 'stems': que pasen por la cadena de bus (sub-bus → VCA → MIXBUS)
+   *  en vez de salir antes de ella. "color": con compresor y limitador apagados,
+   *  así siguen sumando casi la mezcla. "completa": con todo; cada stem se limita
+   *  solo y ya no suman la mezcla. No se combina con `sinFx`. Salen en su propia
+   *  carpeta "… STEMS BUS" / "… STEMS BUS COMPLETO". */
+  cadena?: "color" | "completa";
   /** Canales que salen en silencio en la mezcla (previo, previo de músico y
    *  entregables). No aplica a stems: ahí se elige qué pistas salen. */
   silenciar?: { id: string; nombre: string }[];

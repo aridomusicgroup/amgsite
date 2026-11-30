@@ -10,7 +10,7 @@ import { habilitarPortal as habilitarPortalDe } from "@/lib/musico-asignar";
 import { registrarActividad, nombreDeActor } from "@/lib/actividad";
 import { seguimientoDeCobranza } from "@/lib/seguimiento-auto";
 import { propagarNombre } from "@/lib/nombre-sync";
-import { esPagoDeContado } from "@/lib/fidelidad";
+import { esPagoDeContado, pagoAlRegistrar, NOTA_PAGO_AL_REGISTRAR } from "@/lib/fidelidad";
 import { registrarPagoDeContado, revertirFidelidadDeVenta, sincronizarFidelidadVenta } from "@/lib/fidelidad-server";
 import { normalizarMedio } from "@/lib/medios-pago";
 import { armarTemas, temasDeLaCotizacion, type TemaPlan } from "@/lib/armar-proyecto";
@@ -180,20 +180,21 @@ export async function POST(req: NextRequest) {
   }
   await fijarOrigenContacto(sb, contactoOrigen, b);
 
-  // ── Anticipo: si lo dieron parcial, registra el primer pago (resto = saldo) ──
-  // Sin anticipo (o anticipo ≥ total) la venta queda sin pagos = cobrada al 100%.
+  // ── El pago que nace con la venta: lo que se da por pagado queda ESCRITO ──
+  // Anticipo parcial → ese pago, y el resto es saldo. Sin anticipo (o anticipo ≥
+  // total) el cliente pagó todo: un pago "completo" por el total. Antes esto
+  // último no escribía nada y la venta quedaba "cobrada" sólo por no tener pagos;
+  // la entrega, que pide un pago real, le decía a un cliente que ya había pagado
+  // que debía todo (I0138). Ver `pagoAlRegistrar`.
   const anticipo = Number(b.anticipo) || 0;
   let saldoPendiente = 0;
-  if (ventaRow?.id && anticipo > 0 && anticipo < total) {
-    const { error: pErr } = await sb.from("pagos").insert({
-      venta_id: ventaRow.id,
-      fecha: b.fecha,
-      monto_mxn: anticipo,
-      tipo: "anticipo",
-      medio_pago: normalizarMedio(b.medio_pago),
-    });
-    // Si la tabla pagos aún no existe, no truena la venta: solo se omite el anticipo.
-    if (!pErr) saldoPendiente = total - anticipo;
+  const pago = pagoAlRegistrar({ anticipo, total, fecha: b.fecha, medio: normalizarMedio(b.medio_pago) });
+  if (ventaRow?.id && pago) {
+    const { error: pErr } = await sb.from("pagos").insert({ venta_id: ventaRow.id, ...pago });
+    // La venta no truena por esto (si la tabla `pagos` no existe aún), pero tampoco
+    // se calla: una venta sin pago escrito es justo lo que esto evita.
+    if (pErr) console.error(`venta ${folio}: no se escribió su pago:`, pErr.message);
+    else if (pago.tipo === "anticipo") saldoPendiente = total - anticipo;
   }
 
   // ── El seguimiento del CRM, ahora que YA se sabe si quedó saldo ──
@@ -368,6 +369,16 @@ export async function PATCH(req: NextRequest) {
   const nombre = patch.beat_nombre && String(patch.beat_nombre).trim() !== String(antes?.beat_nombre ?? "").trim()
     ? await propagarNombre(sb, "venta", id, String(patch.beat_nombre), await getFullAdminEmail())
     : { en: [], carpeta: null };
+
+  // El pago "completo" que escribió el alta sólo dice "pagó todo": si el precio se
+  // corrige, sigue siendo todo. Sin esto una corrección de $1,500 a $1,800 dejaba
+  // un saldo fantasma de $300 (cobranza lo listaría y la fidelidad se revertiría).
+  // Sólo toca ESE pago (por su nota fija): uno capturado a mano no se mueve.
+  if ("total_mxn" in patch && Number(patch.total_mxn) > 0) {
+    const { error: eAjuste } = await sb.from("pagos").update({ monto_mxn: patch.total_mxn })
+      .eq("venta_id", id).eq("tipo", "completo").eq("notas", NOTA_PAGO_AL_REGISTRAR);
+    if (eAjuste) console.error(`venta ${id}: no se ajustó su pago automático al nuevo total:`, eAjuste.message);
+  }
 
   // Si cambió el total, puede que lo ya cobrado ahora sí (o ya no) lo cubra
   // por completo — revisa si hay que sumar o revertir fidelidad.

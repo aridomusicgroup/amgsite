@@ -10,6 +10,7 @@ import { crearTareasDeProyecto, crearTareasDeCanciones, parseInstrumentos } from
 import { crearPedidoDeProyecto } from "@/lib/pedido-sync";
 import { papeleraCarpeta } from "@/lib/drive-oauth";
 import { normalizarMedio } from "@/lib/medios-pago";
+import { pagoAlRegistrar } from "@/lib/fidelidad";
 import { limpiarCompas } from "@/lib/compas";
 
 export const dynamic = "force-dynamic";
@@ -103,9 +104,14 @@ export async function POST(req: NextRequest) {
         medio_pago: normalizarMedio(b.medio_pago), quien_cerro: b.quien_cerro || null,
       }).select("id").single();
       ventaId = vr?.id ?? null;
-      const anticipo = Number(b.anticipo) || 0;
-      if (ventaId && anticipo > 0 && anticipo < total) {
-        await sb.from("pagos").insert({ venta_id: ventaId, fecha: b.fecha || hoy(), monto_mxn: anticipo, tipo: "anticipo", medio_pago: normalizarMedio(b.medio_pago) });
+      // Lo que se da por pagado queda escrito (ver `pagoAlRegistrar`): sin anticipo
+      // la venta nacía sin ningún pago y la entrega le cobraba todo al cliente.
+      const pago = pagoAlRegistrar({
+        anticipo: Number(b.anticipo) || 0, total, fecha: b.fecha || hoy(), medio: normalizarMedio(b.medio_pago),
+      });
+      if (ventaId && pago) {
+        const { error: pErr } = await sb.from("pagos").insert({ venta_id: ventaId, ...pago });
+        if (pErr) console.error(`venta ${folioV}: no se escribió su pago:`, pErr.message);
       }
       await recalcContacto(sb, contactoId);
     }

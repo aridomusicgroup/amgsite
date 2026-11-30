@@ -36,8 +36,5 @@ export const EVENTO_PAGO_MUSICO = "arido:pago-musico";
 /** Parámetro de la URL con el que el push abre la pregunta: `proyecto:tema:instrumento`. */
 export const PARAM_PAGO_MUSICO = "pagar_musico";
 
-/** "Grabar Charchetas" → "Charchetas". null si la tarea no es una grabación. */
-export function instrumentoDeTarea(titulo: string | null | undefined): string | null {
-  const m = /^\s*grabar\s+(.+?)\s*$/i.exec(String(titulo ?? ""));
-  return m ? m[1] : null;
-}
+/** "Grabar Charchetas" → "Charchetas". Vive con el resto de la regla en ./instrumento-grabar. */
+export { instrumentoDeTarea } from "./instrumento-grabar";

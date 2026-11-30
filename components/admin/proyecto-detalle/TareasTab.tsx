@@ -244,6 +244,7 @@ export function TareasTab({ proyecto, equipo, recordatorios, miId, musicos }: {
           miId={miId}
           proyectoId={proyecto.id}
           musicos={musicos}
+          temas={proyecto.tareas}
           onClose={() => setModalTareaId(null)}
           onAction={api}
         />

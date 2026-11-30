@@ -89,6 +89,17 @@ export async function POST(req: NextRequest) {
       ? "finiquito"
       : "abono";
 
+  // "Completo" es EL pago de una venta que no tenía ninguno. Con pagos ya escritos
+  // sería un doble ingreso (un segundo clic, otro admin con la ventana abierta, o
+  // el SQL de conciliación corrido a la vez): lo que falta se registra como
+  // abono o finiquito.
+  if (tipo === "completo" && cobradoPrev > 0.5) {
+    return NextResponse.json(
+      { error: "Esta venta ya tiene pagos registrados: lo que falta se anota como abono o finiquito." },
+      { status: 409 },
+    );
+  }
+
   const { error } = await sb.from("pagos").insert({
     venta_id: ventaId,
     fecha: b.fecha,

@@ -32,7 +32,7 @@ const INVENTARIO: Record<string, { titulo: string; album: string | null; carpeta
 const proyecto = (id: string, titulo: string, contacto: string, estado: string, tipo: string): Proyecto => ({
   id, folio: id.toUpperCase(), titulo, clase: "produccion", tipo, estado, prioridad: "media", contacto,
   responsable: null, responsable_id: null, responsables: [], responsablesNombres: ["Luis Rocha"],
-  tareas: [], progreso: 0, revisionActual: 0, ventaSaldo: 0, ventaTotal: 0, venta_id: "v",
+  tareas: [], progreso: 0, revisionActual: 0, ventaSaldo: 0, ventaSinPagos: false, ventaTotal: 0, venta_id: "v",
   fecha_entrega: null, fechaVenta: null, creado: new Date(hace(60 * 24 * 3)).toISOString().slice(0, 10),
 }) as unknown as Proyecto;
 

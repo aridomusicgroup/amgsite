@@ -1,20 +1,28 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { X, Loader2, Lock, Check, Send, CreditCard, ArrowLeft } from "lucide-react";
+import { X, Loader2, Lock, Check, Send, CreditCard, ArrowLeft, AlertTriangle } from "lucide-react";
 import { RenderOpciones } from "@/components/admin/RenderOpciones";
 import { toast } from "@/lib/toast";
+import { minutosCadena } from "@/lib/render-opciones";
 import type { Renderizable, OpcionesRender } from "@/lib/render-jobs";
 
 type Datos = {
   p: Renderizable | null;
   titulo: string;
   saldo: { total: number; cobrado: number; saldo: number } | null;
+  /** La venta no tiene ningún pago registrado: el saldo de arriba es "todo", no una deuda confirmada. */
+  sinPagos?: boolean;
+  /** Lo necesario para anotar "ya pagó completa" desde aquí (sólo si `sinPagos`). */
+  ventaSinPagos?: { id: string; folio: string; fecha: string; medioPago: string | null; total: number } | null;
   previews: { lista: string; retenidaConPago: string | null; retenidaSinPago: string | null };
 };
 type Paso = "cargando" | "sinCarpeta" | "entregables" | "stems" | "aviso";
 
 const peso = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
+
+/** ¿Lo que se le va a decir al cliente es "debes todo" sin que haya un solo pago registrado? */
+const debeTodoSinPagos = (d: Datos | null) => Boolean(d?.sinPagos && d.saldo && d.saldo.saldo > 0.5);
 
 /**
  * El cuadro de entrega: Entregables → Stems → aviso al cliente.
@@ -40,20 +48,25 @@ export function EntregaModal({ proyectoId, tareaId, onCerrar }: {
   const [avisar, setAvisar] = useState(true);
   const [conPago, setConPago] = useState(true);
   const [enviando, setEnviando] = useState(false);
+  const [registrando, setRegistrando] = useState(false);
+
+  const pedirDatos = async (): Promise<Datos> => {
+    const r = await fetch(`/api/admin/entrega?proyectoId=${proyectoId}${tareaId ? `&tareaId=${tareaId}` : ""}`, { cache: "no-store" });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || "No se pudo abrir la entrega");
+    return d as Datos;
+  };
 
   useEffect(() => {
     let vivo = true;
-    fetch(`/api/admin/entrega?proyectoId=${proyectoId}${tareaId ? `&tareaId=${tareaId}` : ""}`, { cache: "no-store" })
-      .then(async (r) => {
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.error || "No se pudo abrir la entrega");
-        return d as Datos;
-      })
+    pedirDatos()
       .then((d) => {
         if (!vivo) return;
         setDatos(d);
         setPaso(d.p ? "entregables" : "sinCarpeta");
-        if (!d.p?.puedeAvisar) setAvisar(false);
+        // Sin un pago registrado el correo le diría "debes todo": que no salga marcado
+        // de fábrica. Se enciende solo cuando el pago queda anotado (ver `registrarPagoCompleto`).
+        if (!d.p?.puedeAvisar || debeTodoSinPagos(d)) setAvisar(false);
       })
       .catch((e: Error) => {
         if (!vivo) return;
@@ -65,8 +78,53 @@ export function EntregaModal({ proyectoId, tareaId, onCerrar }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proyectoId, tareaId]);
 
+  /**
+   * "Ya pagó": escribe el pago completo de la venta (mismo endpoint que "Se pagó
+   * completa" en Ventas → Conciliar) y vuelve a leer el saldo SIN sacar al usuario
+   * del cuadro: las opciones de entregables y stems que ya eligió se quedan.
+   */
+  const registrarPagoCompleto = async () => {
+    const v = datos?.ventaSinPagos;
+    if (!v || registrando) return;
+    const medio = v.medioPago ? ` (${v.medioPago})` : "";
+    if (!confirm(`¿Registrar que ${v.folio} se pagó completa por ${peso(v.total)}${medio}?\n\nEscribe un pago por el total con la fecha de la venta. Si en realidad entró sólo una parte, regístralo en Ventas.`)) return;
+    setRegistrando(true);
+    try {
+      const r = await fetch("/api/admin/pagos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          venta_id: v.id, monto_mxn: v.total, fecha: v.fecha, tipo: "completo", medio_pago: v.medioPago,
+          notas: "Registrado desde la entrega: el cliente ya había pagado completo",
+        }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "No se pudo registrar el pago");
+    } catch (e) {
+      toast(`⚠️ ${e instanceof Error ? e.message : "No se pudo registrar el pago"}`);
+      setRegistrando(false);
+      return;
+    }
+
+    // El pago YA quedó escrito: desde aquí el botón no puede volver a escribirlo, aunque
+    // falle releer el saldo (un segundo clic sería un doble ingreso en Finanzas).
+    setDatos((a) => a && {
+      ...a, sinPagos: false, ventaSinPagos: null,
+      saldo: a.saldo && { ...a.saldo, cobrado: a.saldo.total, saldo: 0 },
+    });
+    setAvisar(Boolean(datos?.p?.puedeAvisar));
+    toast(`✓ ${v.folio} queda liquidada`);
+    try {
+      setDatos(await pedirDatos());
+    } catch { /* ya se ve liquidada; releer sólo confirma */ }
+    setRegistrando(false);
+  };
+
   const enviar = async () => {
     if (!opEnt) return;
+    // Último freno: el peor error con un cliente es cobrarle lo que ya pagó.
+    if (avisar && debeTodoSinPagos(datos)
+      && !confirm(`Esta venta no tiene ningún pago registrado: el correo le va a decir al cliente que debe ${peso(datos?.saldo?.total ?? 0)}.\n\n¿Mandarlo así?`)) return;
     setEnviando(true);
     try {
       const r = await fetch("/api/admin/entrega", {
@@ -147,7 +205,13 @@ export function EntregaModal({ proyectoId, tareaId, onCerrar }: {
       ? (conPago ? datos.previews.retenidaConPago : datos.previews.retenidaSinPago)
       : datos.previews.lista;
   // El doble casi duplica lo que tarda esa parte.
-  const minutos = (opEnt?.doble ? 20 : 10) + (opStems ? (opStems.doble ? 14 : 8) : 0);
+  // Con cadena cada stem es una pasada completa de REAPER, no una sola corrida para todos.
+  const minStems = !opStems
+    ? 0
+    : opStems.cadena
+      ? minutosCadena(opStems.pistas?.length ?? 0, opStems.doble ?? true)
+      : opStems.doble ? 14 : 8;
+  const minutos = (opEnt?.doble ? 20 : 10) + minStems;
 
   return (
     <Marco onCerrar={() => !enviando && onCerrar()}>
@@ -158,7 +222,9 @@ export function EntregaModal({ proyectoId, tareaId, onCerrar }: {
           <p className="text-white/40 text-xs mt-0.5">
             Se encolan: Entregables{opEnt?.doble ? " (doble)" : ""}
             {opEnt?.silenciar?.length ? ` (sin ${opEnt.silenciar.map((s) => s.nombre).join(", ")})` : ""}
-            {opStems ? ` + Stems${opStems.sinFx ? " sin FX" : ""}${opStems.doble ? " (doble)" : ""}` : ""}
+            {opStems
+              ? ` + Stems${opStems.sinFx ? " sin FX" : ""}${opStems.cadena === "color" ? " con cadena (color)" : opStems.cadena === "completa" ? " con cadena completa" : ""}${opStems.doble ? " (doble)" : ""}`
+              : ""}
             {" "}· ≈{minutos} min en REAPER, más la subida
           </p>
         </div>
@@ -166,7 +232,27 @@ export function EntregaModal({ proyectoId, tareaId, onCerrar }: {
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 pb-2 flex flex-col gap-3">
-        {debe && s ? (
+        {debe && s && datos.sinPagos ? (
+          <div className="rounded-xl border border-amber-400/25 bg-amber-400/[0.07] p-3">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle size={15} className="text-amber-300 shrink-0 mt-0.5" />
+              <p className="text-xs text-amber-100/85 leading-relaxed">
+                <b className="text-white">Esta venta no tiene ningún pago registrado</b>, por eso cuenta como que debe los {peso(s.total)}.
+                {datos.ventaSinPagos
+                  ? "Si el cliente ya pagó, anótalo aquí: se le entrega de una vez y no le llega ningún cobro."
+                  : "Si el cliente ya pagó, pídele a un administrador que lo anote en Ventas («Se pagó completa») y vuelve a abrir esta entrega."}
+                {" "}Si todavía no paga, se sube a Drive y no lo verá hasta que el pago quede registrado.
+              </p>
+            </div>
+            {datos.ventaSinPagos && (
+              <button onClick={registrarPagoCompleto} disabled={registrando}
+                className="mt-3 w-full flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-xs text-white bg-white/10 hover:bg-white/15 cursor-pointer disabled:opacity-40">
+                {registrando ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />}
+                Ya pagó completa ({peso(datos.ventaSinPagos.total)}) · registrar el pago
+              </button>
+            )}
+          </div>
+        ) : debe && s ? (
           <div className="flex items-start gap-2.5 rounded-xl border border-amber-400/25 bg-amber-400/[0.07] p-3">
             <Lock size={15} className="text-amber-300 shrink-0 mt-0.5" />
             <p className="text-xs text-amber-100/85 leading-relaxed">

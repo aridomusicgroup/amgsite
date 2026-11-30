@@ -74,3 +74,57 @@ export function esPagoDeContado(anticipo: number, total: number): boolean {
   const t = Number(total) || 0;
   return a === 0 || a >= t;
 }
+
+/** El renglón de `pagos` que nace al registrar una venta. */
+export interface PagoAlRegistrar {
+  monto_mxn: number;
+  tipo: "anticipo" | "completo";
+  fecha: string;
+  medio_pago: string | null;
+  notas: string | null;
+}
+
+/**
+ * Qué pago hay que ESCRIBIR al registrar una venta (null = ninguno).
+ *
+ * "Sin anticipo" quiere decir que el cliente pagó todo en ese momento — es la
+ * misma regla de `esPagoDeContado`, con la que ya se le suma su nivel de
+ * fidelidad. Pero antes sólo se escribía el anticipo parcial: una venta pagada
+ * completa quedaba SIN ningún renglón en `pagos`, y como el resto del panel da
+ * por cobrada una venta sin pagos, nadie lo notaba… hasta que la entrega, que
+ * pide un pago real, le dijo a Gabriel (mezcla de voces, I0138, $1,500 por
+ * Zelle) que debía los $1,500 completos.
+ *
+ * Por eso lo que se da por pagado queda ESCRITO: el saldo, la entrega y la
+ * cobranza leen lo mismo. El monto de un pago completo es el TOTAL, no el
+ * anticipo que se haya tecleado de más.
+ */
+export function pagoAlRegistrar(
+  d: { anticipo: number; total: number; fecha: string; medio: string | null },
+): PagoAlRegistrar | null {
+  const total = Number(d.total) || 0;
+  if (!(total > 0)) return null;
+  // Un anticipo negativo es un dato roto: ni un pago de −$100 ni "pagó todo".
+  if ((Number(d.anticipo) || 0) < 0) return null;
+  const medio_pago = d.medio || null;
+  if (esPagoDeContado(d.anticipo, total)) {
+    return { monto_mxn: total, tipo: "completo", fecha: d.fecha, medio_pago, notas: NOTA_PAGO_AL_REGISTRAR };
+  }
+  return { monto_mxn: Number(d.anticipo), tipo: "anticipo", fecha: d.fecha, medio_pago, notas: null };
+}
+
+/**
+ * La nota con la que nace el pago "completo" del alta. Es también cómo el PATCH
+ * de ventas distingue ESE pago —el que sólo dice "pagó todo"— de uno que alguien
+ * capturó a mano: si se corrige el precio, el automático se ajusta al total nuevo
+ * y no deja un saldo fantasma; el capturado a mano no se toca.
+ */
+export const NOTA_PAGO_AL_REGISTRAR = "Pagada completa al registrar la venta";
+
+/**
+ * ¿La venta nació de un Checkout de Stripe? El webhook la crea con el folio
+ * `WEB-<id de la sesión>` (`WEB-cs_live_…`), y un Checkout cobra el 100% en el
+ * momento: no hay anticipo en ese flujo. Esa venta no lleva renglón en `pagos`
+ * (su comisión vive en la venta), así que la entrega la tomaba por impaga.
+ */
+export const esVentaDeCheckout = (folio: string | null | undefined): boolean => /^WEB-cs_/.test(String(folio ?? ""));

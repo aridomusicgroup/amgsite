@@ -5,8 +5,8 @@ import type { OndaDatos } from "@/lib/onda-rango";
 import type { OpcionesRender, PistaRpp, Renderizable, TipoRender } from "@/lib/render-jobs";
 
 const guid = (n: number) => `{AAAAAAAA-0000-0000-0000-${String(n).padStart(12, "0")}}`;
-const pista = (n: number, nombre: string, profundidad: number, silenciada = false): PistaRpp =>
-  ({ id: guid(n), nombre, esStem: profundidad === 0, silenciada, profundidad });
+const pista = (n: number, nombre: string, profundidad: number, silenciada = false, retorno = false): PistaRpp =>
+  ({ id: guid(n), nombre, esStem: profundidad === 0, silenciada, profundidad, retorno });
 
 // La estructura real de la plantilla: carpetas, nombres que se repiten
 // (C414/TLM103/LINE) y una pista que ya viene silenciada en el proyecto.
@@ -18,6 +18,9 @@ const PISTAS: PistaRpp[] = [
   pista(15, "CHARCHETAS", 0), pista(16, "L", 1), pista(17, "R", 1),
   pista(18, "VOX GRP", 0), pista(19, "LEAD", 1), pista(20, "PC LEAD", 1), pista(21, "SEGUNDA", 1),
   pista(22, "FRAGMENTS", 0, true),
+  // La carpeta de retornos de FX de la plantilla: con cadena de bus no salen aparte.
+  pista(23, "FX", 0, false, true), pista(24, "HALL", 1, false, true), pista(25, "ROOM", 1, false, true),
+  pista(26, "SLAPBACK", 1, false, true), pista(27, "ECHOBOY", 1, false, true),
 ];
 
 const MTIME = 1_730_000_000_000;

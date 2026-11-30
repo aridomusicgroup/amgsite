@@ -9,18 +9,22 @@ import { toast } from "@/lib/toast";
 import { fechaLarga, paraInput, sugerenciaInicial, estaVencido, type MiRecordatorio } from "@/lib/recordatorios";
 import { SortableTarea } from "./SortableTarea";
 import { inp, lblS, type Equipo } from "./estilos";
-import { AsignarMusico, type MusicoLite } from "./AsignarMusico";
+import { AsignarMusico, useAsignaciones, type MusicoLite } from "./AsignarMusico";
+import { MusicoDeSubtarea, MusicosSueltos } from "./MusicoDeSubtarea";
+import { instrumentoParaMusico, type TemaConPasos } from "@/lib/instrumento-grabar";
 import { atenderRespuesta, preguntarCarpeta } from "@/lib/entrega-cliente";
 import { EntregaEstado } from "@/components/admin/entrega/EntregaEstado";
 import { CompasSelect } from "@/components/admin/CompasSelect";
 import { PedidoDelCliente } from "./PedidoDelCliente";
 
 // ── Ventana grande: detalle de una tarea (notas, responsable, subtareas) ──────
-export function TareaModal({ tarea, equipo, busy, contenido, recordatorio, miId, proyectoId, musicos, onClose, onAction }: {
+export function TareaModal({ tarea, equipo, busy, contenido, recordatorio, miId, proyectoId, musicos, temas, onClose, onAction }: {
   tarea: ProyectoTarea; equipo: Equipo[]; busy: boolean; contenido: boolean;
   /** Para asignarle la tarea a un músico externo. Sin los dos, el bloque no sale. */
   proyectoId?: string;
   musicos?: MusicoLite[];
+  /** Los temas del disco (EP/álbum): para asignar el mismo músico en todos los que lo llevan. */
+  temas?: readonly TemaConPasos[];
   /** MI recordatorio en esta tarea (el de los demás no se ve ni se toca). */
   recordatorio: MiRecordatorio | null;
   miId: string | null;
@@ -55,6 +59,11 @@ export function TareaModal({ tarea, equipo, busy, contenido, recordatorio, miId,
   const subtareas = ordenSub
     ? (ordenSub.map((id) => subBase.find((s) => s.id === id)).filter(Boolean) as typeof subBase)
     : subBase;
+
+  // Tema de EP/álbum: el músico va en SU subtarea "Grabar X", como la tarea de
+  // un proyecto normal. Una sola carga para todas las subtareas del tema.
+  const musicosEnPasos = Boolean(tarea.es_cancion && proyectoId && musicos);
+  const datosMusicos = useAsignaciones(musicosEnPasos ? proyectoId ?? null : null);
   const onDragEndSub = (e: DragEndEvent) => {
     const activeId = String(e.active.id);
     const overId = e.over ? String(e.over.id) : null;
@@ -207,18 +216,21 @@ export function TareaModal({ tarea, equipo, busy, contenido, recordatorio, miId,
           </>
         )}
 
-        {proyectoId && musicos && (
-          <AsignarMusico proyectoId={proyectoId} tareaId={tarea.id} tituloTarea={tarea.titulo} musicos={musicos} />
-        )}
+        {proyectoId && musicos && (tarea.es_cancion
+          ? <MusicosSueltos temaId={tarea.id} titulosSubtareas={tarea.subtareas.map((s) => s.titulo)} datos={datosMusicos} />
+          : <AsignarMusico proyectoId={proyectoId} tareaId={tarea.id} tituloTarea={tarea.titulo} musicos={musicos} />)}
 
         <div className="mt-4">
           <p className="text-[11px] font-medium text-white/45 uppercase tracking-wider mb-2">Subtareas {subtareas.length > 0 && <span className="text-white/55 tabular-nums">· {subDone}/{subtareas.length}</span>}</p>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEndSub}>
             <SortableContext items={subtareas.map((s) => s.id)} strategy={verticalListSortingStrategy}>
               <div className="space-y-1.5">
-                {subtareas.map((s) => (
+                {subtareas.map((s) => {
+                  const instrumento = musicosEnPasos ? instrumentoParaMusico(s.titulo) : null;
+                  return (
                   <SortableTarea key={s.id} id={s.id}>
                     {(h) => (
+                      <>
                       <div className="flex items-center gap-1.5 group">
                         <span ref={h.setActivatorNodeRef} {...h.attributes} {...h.listeners}
                           title="Arrastra para reordenar"
@@ -250,9 +262,15 @@ export function TareaModal({ tarea, equipo, busy, contenido, recordatorio, miId,
                         </select>
                         <button onClick={() => delSub(s.id)} title="Eliminar subtarea" className="text-white/30 hover:text-red-300 shrink-0 p-1"><X size={14} /></button>
                       </div>
+                      {instrumento && proyectoId && musicos && (
+                        <MusicoDeSubtarea proyectoId={proyectoId} temaId={tarea.id} instrumento={instrumento}
+                          musicos={musicos} temas={temas ?? []} datos={datosMusicos} />
+                      )}
+                      </>
                     )}
                   </SortableTarea>
-                ))}
+                  );
+                })}
               </div>
             </SortableContext>
           </DndContext>

@@ -2,7 +2,8 @@ import "server-only";
 import { adminEmails } from "@/lib/supabase/auth-server";
 import { pushAEmails } from "@/lib/push";
 import { limpiarAbonos, totalAbonado } from "@/lib/abonos-musico";
-import { instrumentoDeTarea, PARAM_PAGO_MUSICO, type PreguntaPago } from "@/lib/pago-grabacion-tipos";
+import { PARAM_PAGO_MUSICO, type PreguntaPago } from "@/lib/pago-grabacion-tipos";
+import { instrumentoDeTarea, mismoInstrumento } from "@/lib/instrumento-grabar";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
@@ -22,15 +23,6 @@ const SITE = "https://admin.aridomusicgroup.com";
  *
  * Nunca lanza: la pregunta es un extra del palomeo, no debe tumbarlo.
  */
-
-const norm = (s: unknown) =>
-  String(s ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
-
-/** Mismo criterio que en todo lo de músicos: igual, o uno contiene al otro. */
-const mismoInstrumento = (a: unknown, b: unknown) => {
-  const x = norm(a), y = norm(b);
-  return Boolean(x && y) && (x === y || x.includes(y) || y.includes(x));
-};
 
 /** El instrumento de un pago: la columna, o la nota vieja "Auto: Charchetas". */
 const instrumentoDePago = (p: Fila) =>

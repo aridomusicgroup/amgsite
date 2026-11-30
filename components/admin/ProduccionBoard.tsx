@@ -703,10 +703,12 @@ function ProyectoCard({ p, equipo, ventas, isAdmin, overdue, recordatorios, dest
           {isAdmin && p.ventaTotal > 0 && (
             <p className="text-xs text-white/60">
               <span className="text-white/30">Dinero:</span> {peso(p.ventaTotal)}
-              {p.ventaSaldo > 0.5 ? <span className="text-amber-300"> · saldo {peso(p.ventaSaldo)}</span> : <span className="text-green-300"> · pagado</span>}
+              {p.ventaSinPagos
+                ? <span className="text-amber-300" title="No hay ningún pago registrado. El panel lo da por cobrado, pero la entrega al cliente lo cuenta como que falta todo."> · sin pago registrado</span>
+                : p.ventaSaldo > 0.5 ? <span className="text-amber-300"> · saldo {peso(p.ventaSaldo)}</span> : <span className="text-green-300"> · pagado</span>}
             </p>
           )}
-          {isAdmin && p.venta_id && p.ventaSaldo > 0.5 && (
+          {isAdmin && p.venta_id && (p.ventaSaldo > 0.5 || p.ventaSinPagos) && (
             paying ? (
               <div className="flex flex-wrap items-end gap-1.5">
                 <input type="date" value={pf.fecha} onChange={(e) => setPf((s) => ({ ...s, fecha: e.target.value }))} className="bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-lgb-red" />
@@ -716,7 +718,7 @@ function ProyectoCard({ p, equipo, ventas, isAdmin, overdue, recordatorios, dest
                 <button onClick={() => setPaying(false)} className="text-white/40 text-xs px-1">✕</button>
               </div>
             ) : (
-              <button onClick={() => { setPaying(true); setPf({ fecha: hoy(), monto: String(Math.round(p.ventaSaldo)), medio: "" }); }}
+              <button onClick={() => { setPaying(true); setPf({ fecha: hoy(), monto: String(Math.round(p.ventaSinPagos ? p.ventaTotal : p.ventaSaldo)), medio: "" }); }}
                 className="flex items-center gap-1 text-[11px] text-lgb-red hover:underline">
                 <CircleDollarSign size={12} /> Registrar pago
               </button>

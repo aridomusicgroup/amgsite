@@ -7,7 +7,7 @@ import { inp, lblS } from "./estilos";
 
 export type MusicoLite = { id: string; nombre: string; instrumentos: string[] };
 
-type Asignacion = {
+export type Asignacion = {
   id: string;
   musico_id: string;
   tarea_id: string | null;
@@ -17,18 +17,109 @@ type Asignacion = {
   musicos: { nombre: string; email: string | null; portal_activo?: boolean | null } | null;
 };
 
-const ESTADO_LABEL: Record<string, string> = {
+/** Contratado en la venta de este proyecto, con lo que va a tocar ahí. */
+export type DeVenta = { id: string; nombre: string; instrumento: string; tienePortal: boolean };
+
+export const ESTADO_LABEL: Record<string, string> = {
   pendiente: "esperando su grabación",
   entregado: "ya mandó su pista",
   aceptado: "listo",
 };
 /** El estado como píldora: a 10px y sin fondo se perdía junto al nombre. */
-const PILDORA = "text-[11px] leading-none rounded-full px-2 py-1 shrink-0 whitespace-nowrap";
-const ESTADO_COLOR: Record<string, string> = {
+export const PILDORA = "text-[11px] leading-none rounded-full px-2 py-1 shrink-0 whitespace-nowrap";
+export const ESTADO_COLOR: Record<string, string> = {
   pendiente: "bg-white/5 text-white/50",
   entregado: "bg-green-500/10 text-green-300",
   aceptado: "bg-green-500/10 text-green-300",
 };
+
+/**
+ * Las asignaciones de TODO el proyecto y quién se contrató en su venta.
+ *
+ * Una sola carga por ventana: en un tema de EP cada subtarea "Grabar X" pinta a
+ * sus músicos, y pedirlo por subtarea eran doce llamadas para lo mismo.
+ * Sin `proyectoId` no pide nada (la ventana del tablero no trae proyecto).
+ */
+export function useAsignaciones(proyectoId: string | null) {
+  const [asignaciones, setAsignaciones] = useState<Asignacion[]>([]);
+  /**
+   * Quién se contrató para este proyecto, según su venta.
+   *
+   * El catálogo no puede decir quién toca el tololoche —hay dos registrados, y
+   * dos trombones—, pero la venta sí: ahí quedó a quién se le va a pagar y por
+   * qué instrumento. Se preselecciona de ahí en vez de adivinar.
+   */
+  const [deVenta, setDeVenta] = useState<DeVenta[]>([]);
+
+  const recargar = useCallback(async () => {
+    if (!proyectoId) return;
+    try {
+      const r = await fetch(`/api/admin/musico-asignaciones?proyecto_id=${proyectoId}`, { cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      setAsignaciones(d.asignaciones ?? []);
+    } catch { /* la ventana sigue sirviendo sin esto */ }
+  }, [proyectoId]);
+
+  useEffect(() => { void recargar(); }, [recargar]);
+
+  useEffect(() => {
+    if (!proyectoId) return;
+    let vivo = true;
+    fetch(`/api/admin/musicos-de-venta?proyecto_id=${proyectoId}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { musicos: [] }))
+      // Todos los contratados, con o sin portal: sin portal sólo queda anotado quién graba.
+      .then((d) => { if (vivo) setDeVenta(d.musicos ?? []); })
+      .catch(() => { /* se sigue con el catálogo completo */ });
+    return () => { vivo = false; };
+  }, [proyectoId]);
+
+  return { asignaciones, deVenta, recargar };
+}
+
+/** Quitarle a un músico lo que le tocaba. Pregunta antes; true si se quitó. */
+export async function quitarAsignacion(a: Asignacion): Promise<boolean> {
+  if (!confirm(`¿Quitarle ${a.instrumento} a ${a.musicos?.nombre ?? "ese músico"}?`)) return false;
+  try {
+    const r = await fetch(`/api/admin/musico-asignaciones?id=${a.id}`, { method: "DELETE" });
+    if (!r.ok) { toast("⚠️ No se pudo quitar"); return false; }
+    return true;
+  } catch {
+    toast("⚠️ No se pudo quitar");
+    return false;
+  }
+}
+
+/**
+ * Cómo va ese músico. Sin portal no puede grabar ahí: "esperando su
+ * grabación" engañaba, así que se dice tal cual.
+ */
+export function EstadoAsignacion({ a, corto }: { a: Asignacion; corto?: boolean }) {
+  if (a.musicos?.portal_activo === false) {
+    return <span className={`${PILDORA} bg-amber-400/10 text-amber-300`}>Sin portal</span>;
+  }
+  const label = corto && a.estado === "pendiente" ? "por grabar" : ESTADO_LABEL[a.estado] ?? a.estado;
+  return <span className={`${PILDORA} ${ESTADO_COLOR[a.estado] ?? "bg-white/5 text-white/50"}`}>{label}</span>;
+}
+
+/** Un músico asignado: nombre, instrumento, cómo va, si tiene correo, y quitar. */
+export function AsignacionFila({ a, busy, onQuitar }: { a: Asignacion; busy: boolean; onQuitar: (a: Asignacion) => void }) {
+  return (
+    <div className="flex items-center gap-2 rounded-lg bg-white/[0.03] border border-white/8 px-2.5 py-2">
+      <UserPlus size={13} className="text-lgb-red shrink-0" />
+      <span className="text-sm min-w-0 flex-1 truncate">
+        {a.musicos?.nombre ?? "—"}
+        <span className="text-white/35"> · {a.instrumento}</span>
+      </span>
+      <EstadoAsignacion a={a} />
+      {a.musicos?.email
+        ? <Mail size={11} className="text-white/25 shrink-0" aria-label="Tiene correo" />
+        : <MailX size={11} className="text-amber-300/70 shrink-0" aria-label="Sin correo: no se le puede avisar" />}
+      <button onClick={() => onQuitar(a)} disabled={busy} aria-label={`Quitar a ${a.musicos?.nombre ?? "este músico"}`}
+        className="text-white/25 hover:text-red-300 shrink-0 cursor-pointer"><X size={13} /></button>
+    </div>
+  );
+}
 
 /**
  * Asignarle esta tarea a un músico externo.
@@ -51,42 +142,14 @@ export function AsignarMusico({ proyectoId, tareaId, tituloTarea, musicos }: {
   musicos: MusicoLite[];
 }) {
   const router = useRouter();
-  const [asignaciones, setAsignaciones] = useState<Asignacion[]>([]);
-  /**
-   * Quién se contrató para este proyecto, según su venta.
-   *
-   * El catálogo no puede decir quién toca el tololoche —hay dos registrados, y
-   * dos trombones—, pero la venta sí: ahí quedó a quién se le va a pagar y por
-   * qué instrumento. Se preselecciona de ahí en vez de adivinar.
-   */
-  const [deVenta, setDeVenta] = useState<{ id: string; nombre: string; instrumento: string; tienePortal: boolean }[]>([]);
+  const { asignaciones: todas, deVenta, recargar } = useAsignaciones(proyectoId);
+  const asignaciones = todas.filter((a) => a.tarea_id === tareaId);
   const [abierto, setAbierto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [musicoId, setMusicoId] = useState("");
   const [instrumento, setInstrumento] = useState(() => tituloTarea.replace(/^grabar\s+/i, "").trim());
   const [nota, setNota] = useState("");
   const [avisar, setAvisar] = useState(true);
-
-  const cargar = useCallback(async () => {
-    try {
-      const r = await fetch(`/api/admin/musico-asignaciones?proyecto_id=${proyectoId}`, { cache: "no-store" });
-      if (!r.ok) return;
-      const d = await r.json();
-      setAsignaciones((d.asignaciones ?? []).filter((a: Asignacion) => a.tarea_id === tareaId));
-    } catch { /* la ventana sigue sirviendo sin esto */ }
-  }, [proyectoId, tareaId]);
-
-  useEffect(() => { cargar(); }, [cargar]);
-
-  useEffect(() => {
-    let vivo = true;
-    fetch(`/api/admin/musicos-de-venta?proyecto_id=${proyectoId}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { musicos: [] }))
-      // Todos los contratados, con o sin portal: sin portal sólo queda anotado quién graba.
-      .then((d) => { if (vivo) setDeVenta(d.musicos ?? []); })
-      .catch(() => { /* se sigue con el catálogo completo */ });
-    return () => { vivo = false; };
-  }, [proyectoId]);
 
   // Contratado en la venta pero sin portal: se anota en la tarea, sin correo.
   const sinPortal = !!musicoId && deVenta.some((x) => x.id === musicoId && !x.tienePortal);
@@ -104,18 +167,16 @@ export function AsignarMusico({ proyectoId, tareaId, tituloTarea, musicos }: {
       toast(d.sinPortal ? "✓ Anotado en la tarea (sin portal: no lo ve en línea)"
         : d.avisado ? `✓ Asignado — le llegó el enlace a ${d.avisado}` : "✓ Asignado (sin correo)");
       setAbierto(false); setMusicoId(""); setNota("");
-      await cargar();
+      await recargar();
       router.refresh();
     } finally { setBusy(false); }
   };
 
   const quitar = async (a: Asignacion) => {
-    if (!confirm(`¿Quitarle ${a.instrumento} a ${a.musicos?.nombre ?? "ese músico"}?`)) return;
     setBusy(true);
     try {
-      const r = await fetch(`/api/admin/musico-asignaciones?id=${a.id}`, { method: "DELETE" });
-      if (!r.ok) { toast("⚠️ No se pudo quitar"); return; }
-      await cargar();
+      if (!(await quitarAsignacion(a))) return;
+      await recargar();
       router.refresh();
     } finally { setBusy(false); }
   };
@@ -126,23 +187,7 @@ export function AsignarMusico({ proyectoId, tareaId, tituloTarea, musicos }: {
 
       {asignaciones.length > 0 && (
         <div className="space-y-1.5 mb-2">
-          {asignaciones.map((a) => (
-            <div key={a.id} className="flex items-center gap-2 rounded-lg bg-white/[0.03] border border-white/8 px-2.5 py-2">
-              <UserPlus size={13} className="text-lgb-red shrink-0" />
-              <span className="text-sm min-w-0 flex-1 truncate">
-                {a.musicos?.nombre ?? "—"}
-                <span className="text-white/35"> · {a.instrumento}</span>
-              </span>
-              {/* Sin portal no puede grabar ahí: "esperando su grabación" engañaba. */}
-              {a.musicos?.portal_activo === false
-                ? <span className={`${PILDORA} bg-amber-400/10 text-amber-300`}>Sin portal</span>
-                : <span className={`${PILDORA} ${ESTADO_COLOR[a.estado] ?? "bg-white/5 text-white/50"}`}>{ESTADO_LABEL[a.estado] ?? a.estado}</span>}
-              {a.musicos?.email
-                ? <Mail size={11} className="text-white/25 shrink-0" aria-label="Tiene correo" />
-                : <MailX size={11} className="text-amber-300/70 shrink-0" aria-label="Sin correo: no se le puede avisar" />}
-              <button onClick={() => quitar(a)} disabled={busy} className="text-white/25 hover:text-red-300 shrink-0 cursor-pointer"><X size={13} /></button>
-            </div>
-          ))}
+          {asignaciones.map((a) => <AsignacionFila key={a.id} a={a} busy={busy} onQuitar={quitar} />)}
         </div>
       )}
 

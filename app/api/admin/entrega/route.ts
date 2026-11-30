@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
-import { moduloPermitido } from "@/lib/supabase/auth-server";
+import { moduloPermitido, getFullAdminEmail } from "@/lib/supabase/auth-server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { renderizables, encolarRender } from "@/lib/render-jobs";
 import { leerOpciones } from "@/lib/render-opciones";
@@ -52,10 +52,29 @@ export async function GET(req: NextRequest) {
       }).html
     : null;
 
+  // Sin un solo pago registrado `cc` dice "falta todo" (ver `cuentaCobro`): el cuadro
+  // lo avisa para que nadie lo confunda con un cliente que de verdad no ha pagado, y
+  // le da lo necesario para anotar "ya pagó completa" sin salirse de la entrega.
+  const sinPagos = Boolean(s && !s.tienePagos);
+  let ventaSinPagos: { id: string; folio: string; fecha: string; medioPago: string | null; total: number } | null = null;
+  // Registrar el pago exige admin completo (`/api/admin/pagos`): a quien sólo puede
+  // lanzar renders no se le ofrece un botón que el servidor le va a rechazar.
+  if (sinPagos && p.venta_id && (await getFullAdminEmail())) {
+    const { data: v } = await sb.from("ventas").select("id, folio, fecha, medio_pago, total_mxn").eq("id", p.venta_id).maybeSingle();
+    if (v) {
+      ventaSinPagos = {
+        id: v.id as string, folio: (v.folio as string) ?? "", fecha: v.fecha as string,
+        medioPago: (v.medio_pago as string | null) ?? null, total: Number(v.total_mxn) || 0,
+      };
+    }
+  }
+
   return NextResponse.json({
     p: r,
     titulo: tema,
     saldo: cc,
+    sinPagos,
+    ventaSinPagos,
     previews: {
       lista: entregaListaEmail({ customerName: nombre, concepto: tema, conStems: true, url: "#" }).html,
       retenidaConPago: retenida("#"),
@@ -91,8 +110,9 @@ export async function POST(req: NextRequest) {
   // `avisar: false` a propósito: el correo de la entrega lo manda `cerrarEntrega`
   // UNA vez por lote, y sólo si el cliente ya liquidó. El aviso suelto de cada
   // render le mandaría dos correos y le enseñaría archivos que no puede abrir.
-  // Elegir pistas y apagar FX son cosas de los stems; en los entregables se descartan.
-  const { pistas: _sinPistas, sinFx: _sinFx, ...opEnt } = ent.op;
+  // Elegir pistas, apagar FX y pasar por la cadena de bus son cosas de los stems;
+  // en los entregables se descartan.
+  const { pistas: _sinPistas, sinFx: _sinFx, cadena: _sinCadena, ...opEnt } = ent.op;
   const r1 = await encolarRender(proyectoId, tareaId, "entregables", email, { ...opEnt, avisar: false, entrega: marca });
   if (!r1.ok) return NextResponse.json({ error: r1.error }, { status: 409 });
 

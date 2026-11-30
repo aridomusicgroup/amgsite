@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { X, Loader2, FolderOpen, AlertTriangle, Send, Mic, Layers, VolumeX } from "lucide-react";
+import { X, Loader2, FolderOpen, AlertTriangle, Send, Mic, Layers, VolumeX, GitMerge } from "lucide-react";
 import type {
   ArchivoRpp,
   ProblemaRpp,
@@ -9,6 +9,9 @@ import type {
   OpcionesRender,
   MusicoLite,
 } from "@/lib/render-jobs";
+import {
+  LIMITE_CADENA_MIN, MIN_POR_STEM_CADENA, minutosCadena, nombresSoloRetorno, pistasEfectivas, type CadenaStems,
+} from "@/lib/render-opciones";
 import { SilenciarPistas } from "@/components/admin/SilenciarPistas";
 import { OndaRango, TOPE_SIN_ONDA, ejeDe } from "@/components/admin/OndaRango";
 import {
@@ -174,6 +177,10 @@ export function RenderOpciones({
   // siempre (el script lo prendía solo); en lo demás, apagado como siempre.
   const [doble, setDoble] = useState(tipo === "stems");
   const [sinFx, setSinFx] = useState(false);
+  // Cadena de bus (sólo stems): que pasen por sub-bus → VCA → MIXBUS en vez de salir
+  // antes de ella. null = como siempre. No se combina con "sin FX" (apagaría justo
+  // la cadena), así que cada una deshabilita a la otra.
+  const [cadena, setCadena] = useState<CadenaStems | null>(null);
   const [modo, setModo] = useState<ModoRango>("todo");
   // El tramo "a la medida": lo que se arrastra en la onda o se escribe en los campos.
   const [manual, setManual] = useState<Rango>({ inicio: 0, fin: 0 });
@@ -209,6 +216,17 @@ export function RenderOpciones({
   // stems ya se elige qué pistas salen, y cuadrar a la rejilla no renderiza.
   const puedeSilenciar = tipo === "previo" || tipo === "entregables" || tipo === "musico";
   const [silenciadas, setSilenciadas] = useState<ReadonlySet<string>>(() => new Set());
+
+  // Con cadena, los retornos de FX (reverbs, delays) no salen aparte: cada fuente ya
+  // lleva su envío dentro de su stem y entregarlos también los contaría dos veces.
+  // `marcadas` guarda lo que el usuario eligió; lo efectivo se deriva, así que
+  // quitar la cadena devuelve la lista tal como estaba.
+  const cadenaActiva = tipo === "stems" ? cadena : null;
+  const soloRetorno = useMemo(() => nombresSoloRetorno(actual?.pistas ?? []), [actual]);
+  const efectivas = useMemo(
+    () => new Set(pistasEfectivas(actual?.pistas ?? [], marcadas, cadenaActiva)),
+    [actual, marcadas, cadenaActiva],
+  );
 
   /** Cambiar de .rpp reinicia lo que dependía del anterior: sus marcadores y
    *  pistas son otros, y arrastrar la elección vieja daría un render
@@ -258,7 +276,22 @@ export function RenderOpciones({
   // el render falla diez minutos después. Mejor no dejar encolarlo.
   const vacio = actual?.items === 0;
   const rangoMalo = (modo === "marcadores" || modo === "manual") && (!rango || rangoMuyCorto(rango));
-  const sinPistas = tipo === "stems" && marcadas.size === 0;
+  const sinPistas = tipo === "stems" && efectivas.size === 0;
+  // Con cadena cada stem es una pasada completa de REAPER (~3 min; el doble la
+  // duplica): lo que no cabe en el límite no se deja encolar, se rompería a medias.
+  const minCadena = cadenaActiva ? minutosCadena(efectivas.size, doble) : 0;
+  const noCabe = cadenaActiva !== null && minCadena > LIMITE_CADENA_MIN;
+  /**
+   * Elegir un nivel de cadena apaga el render doble: duplicaría un tiempo que ya es
+   * largo (se puede volver a prender). Quitar la cadena lo devuelve a su default en
+   * stems, que es prendido: el cuadro no debe dejar los stems de siempre sin doble
+   * sólo porque se estuvo mirando la otra opción.
+   */
+  const elegirCadena = (c: CadenaStems | null) => {
+    if (c) setDoble(false);
+    else if (cadena !== null) setDoble(true);
+    setCadena(c);
+  };
   // BPM y tonalidad son obligatorios: van en el nombre del archivo y son lo que
   // el músico necesita para ensayar. Sin eso el botón no se habilita.
   const bpmNum = Number(bpm);
@@ -266,15 +299,16 @@ export function RenderOpciones({
   const musicoIncompleto =
     esMusico && ((!enGrupo && !musicoId) || !bpm || !Number.isFinite(bpmNum) || bpmNum < 20 || bpmNum > 400 || !tonalidad.trim()
       || (asignar && !enGrupo && !instrumento.trim()));
-  const listo = !!actual && !vacio && !rangoMalo && !sinPistas && !musicoIncompleto && !enviando;
+  const listo = !!actual && !vacio && !rangoMalo && !sinPistas && !noCabe && !musicoIncompleto && !enviando;
 
   const confirmar = () => {
     if (!listo || !actual) return;
     const op: OpcionesRender = { rpp: actual.archivo };
     if (rango) op.rango = rango;
-    if (tipo === "stems") op.pistas = [...marcadas];
+    if (tipo === "stems") op.pistas = [...efectivas];
     if (tipo !== "cuantizar") op.doble = doble;
     if (tipo === "stems" && sinFx) op.sinFx = true;
+    if (cadenaActiva) op.cadena = cadenaActiva;
     if (puedeSilenciar && silenciadas.size) {
       op.silenciar = pistas.flatMap((t) => (t.id && silenciadas.has(t.id) ? [{ id: t.id, nombre: t.nombre }] : []));
     }
@@ -455,7 +489,7 @@ export function RenderOpciones({
               {tipo === "stems" && (
                 <Seccion
                   titulo="Pistas a exportar"
-                  nota={`${marcadas.size} de ${pistas.filter((t) => !t.silenciada).length}`}
+                  nota={`${efectivas.size} de ${pistas.filter((t) => !t.silenciada).length}`}
                 >
                   {pistas.length === 0 ? (
                     <p className="text-white/40 text-sm">No se encontraron pistas en este proyecto.</p>
@@ -468,25 +502,33 @@ export function RenderOpciones({
                         </p>
                       )}
                       <div className="flex flex-col gap-0.5 max-h-64 overflow-y-auto">
-                        {pistas.map((t, i) => (
-                          <label
-                            key={`${t.nombre}-${i}`}
-                            className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-sm ${
-                              t.silenciada ? "opacity-40" : "hover:bg-white/5 cursor-pointer"
-                            }`}
-                            style={{ paddingLeft: `${8 + Math.min(t.profundidad, 3) * 16}px` }}
-                          >
-                            <input
-                              type="checkbox"
-                              disabled={t.silenciada}
-                              checked={marcadas.has(t.nombre)}
-                              onChange={() => alternar(t.nombre)}
-                              className="accent-lgb-red"
-                            />
-                            <span className="truncate">{t.nombre}</span>
-                            {t.silenciada && <span className="text-[10px] text-white/40 shrink-0">silenciada</span>}
-                          </label>
-                        ))}
+                        {pistas.map((t, i) => {
+                          // Con cadena los retornos de FX no salen aparte: ya van dentro de cada stem.
+                          const dentro = cadenaActiva !== null && soloRetorno.has(t.nombre);
+                          const apagada = t.silenciada || dentro;
+                          return (
+                            <label
+                              key={`${t.nombre}-${i}`}
+                              className={`flex items-center gap-2.5 px-2 py-1.5 rounded-lg text-sm ${
+                                apagada ? "opacity-40" : "hover:bg-white/5 cursor-pointer"
+                              }`}
+                              style={{ paddingLeft: `${8 + Math.min(t.profundidad, 3) * 16}px` }}
+                            >
+                              <input
+                                type="checkbox"
+                                disabled={apagada}
+                                checked={efectivas.has(t.nombre)}
+                                onChange={() => alternar(t.nombre)}
+                                className="accent-lgb-red"
+                              />
+                              <span className="truncate">{t.nombre}</span>
+                              {t.silenciada && <span className="text-[10px] text-white/40 shrink-0">silenciada</span>}
+                              {dentro && !t.silenciada && (
+                                <span className="text-[10px] text-white/40 shrink-0">ya va dentro de cada stem</span>
+                              )}
+                            </label>
+                          );
+                        })}
                       </div>
                     </>
                   )}
@@ -506,11 +548,53 @@ export function RenderOpciones({
                     {tipo === "stems" && (
                       <Casilla
                         activo={sinFx}
+                        inhabil={cadena !== null}
                         onClick={() => setSinFx((v) => !v)}
                         icono={<VolumeX size={13} />}
                         titulo="Stems sin FX"
-                        nota="Todos los plugins de efectos apagados, en pista y en master; los instrumentos virtuales se respetan. Salen en su propia carpeta “… STEMS SIN FX”, sin pisar los procesados."
+                        nota={cadena !== null
+                          ? "No se combina con la cadena de bus: apagaría justo la cadena que pediste."
+                          : "Todos los plugins de efectos apagados, en pista y en master; los instrumentos virtuales se respetan. Salen en su propia carpeta “… STEMS SIN FX”, sin pisar los procesados."}
                       />
+                    )}
+                    {tipo === "stems" && (
+                      <div className="flex flex-col gap-1.5">
+                        <p className="flex items-center gap-1.5 text-xs text-white/50 mt-1"><GitMerge size={13} /> Cadena de bus</p>
+                        <Opcion activo={cadena === null} onClick={() => elegirCadena(null)}>
+                          <span className="block text-sm">Sin cadena</span>
+                          <span className="block text-[11px] text-white/40 leading-relaxed">
+                            Como siempre: cada stem con los efectos de su pista, antes de los buses y del MIXBUS.
+                          </span>
+                        </Opcion>
+                        <Opcion activo={cadena === "color"} inhabil={sinFx} onClick={() => elegirCadena("color")}>
+                          <span className="block text-sm">Con color de bus</span>
+                          <span className="block text-[11px] text-white/40 leading-relaxed">
+                            Pasan por sub-bus, VCA y MIXBUS con el compresor y el limitador apagados. Siguen sumando casi la mezcla.
+                          </span>
+                        </Opcion>
+                        <Opcion activo={cadena === "completa"} inhabil={sinFx} onClick={() => elegirCadena("completa")}>
+                          <span className="block text-sm">Con toda la cadena</span>
+                          <span className="block text-[11px] text-white/40 leading-relaxed">
+                            Pasan por todo, limitador incluido. Cada stem se limita solo: <span className="text-amber-300/80">ya no suman la mezcla final</span>.
+                          </span>
+                        </Opcion>
+                        {sinFx && (
+                          <p className="text-[11px] text-white/40">No se combina con “Stems sin FX”.</p>
+                        )}
+                        {cadena !== null && (
+                          <p className="text-[11px] text-white/40 leading-relaxed">
+                            Salen en su propia carpeta “… STEMS BUS”, sin pisar los de siempre. Las reverbs y delays
+                            (carpeta FX) ya van dentro de cada stem, por eso no se exportan aparte.
+                          </p>
+                        )}
+                        {cadena !== null && (
+                          <p className={`text-[11px] leading-relaxed ${noCabe ? "text-amber-300" : "text-white/40"}`}>
+                            Cada stem es una pasada completa de REAPER (~{MIN_POR_STEM_CADENA} min; el render doble la duplica):{" "}
+                            {efectivas.size} stems ≈ {minCadena} min.
+                            {noCabe && ` Un render no debe pasar de ${LIMITE_CADENA_MIN} min: ${doble ? "quita el render doble o " : ""}elige menos pistas.`}
+                          </p>
+                        )}
+                      </div>
                     )}
                   </div>
                 </Seccion>
@@ -742,16 +826,16 @@ function Seccion({ titulo, nota, children }: { titulo: string; nota?: string; ch
   );
 }
 
-function Casilla({ activo, onClick, icono, titulo, nota }: {
-  activo: boolean; onClick: () => void; icono: React.ReactNode; titulo: string; nota: string;
+function Casilla({ activo, onClick, icono, titulo, nota, inhabil = false }: {
+  activo: boolean; onClick: () => void; icono: React.ReactNode; titulo: string; nota: string; inhabil?: boolean;
 }) {
   return (
     <label
-      className={`flex items-start gap-3 px-3 py-2.5 rounded-xl border transition-colors cursor-pointer ${
-        activo ? "bg-lgb-red/10 border-lgb-red/40" : "bg-white/5 border-transparent hover:bg-white/10"
-      }`}
+      className={`flex items-start gap-3 px-3 py-2.5 rounded-xl border transition-colors ${
+        activo ? "bg-lgb-red/10 border-lgb-red/40" : "bg-white/5 border-transparent"
+      } ${inhabil ? "opacity-40 cursor-not-allowed" : "cursor-pointer hover:bg-white/10"}`}
     >
-      <input type="checkbox" checked={activo} onChange={onClick} className="accent-lgb-red mt-0.5" />
+      <input type="checkbox" checked={activo} disabled={inhabil} onChange={onClick} className="accent-lgb-red mt-0.5" />
       <span className="min-w-0">
         <span className="flex items-center gap-1.5 text-sm">{icono} {titulo}</span>
         <span className="block text-[11px] text-white/40 mt-0.5 leading-relaxed">{nota}</span>
