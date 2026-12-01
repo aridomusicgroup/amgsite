@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
-  archivoDeReferencia, elegirReferencia, type ArchivoDeRender, type FilaReferencia,
+  archivoDeReferencia, elegirReferencia, proyectoReaperDe, type ArchivoDeRender, type FilaReferencia,
 } from "@/lib/musico-referencia";
 
 /**
@@ -57,6 +57,12 @@ export interface AsignacionMusico {
    * Con `false` la tarjeta cae al enlace de Drive de siempre.
    */
   referenciaReproducible: boolean;
+  /**
+   * Enlace de Drive al proyecto de REAPER listo para grabar, si el estudio se lo
+   * mandó con el previo. Sólo existe si el archivo ya es público (ver
+   * `proyectoReaperDe`), y ya es el de SU instrumento.
+   */
+  proyectoReaper: string | null;
   /**
    * Cuántas pistas se le piden y cómo se llama cada una.
    *
@@ -157,7 +163,7 @@ async function duraciones(sb: ReturnType<typeof supabaseAdmin>, tabla: string, i
  */
 function previosDeMusico(sb: ReturnType<typeof supabaseAdmin>, musicoId: string, proyIds: string[]) {
   return sb.from("render_jobs")
-    .select("id, proyecto_id, tarea_id, enlace_publico, drive_urls, created_at")
+    .select("id, proyecto_id, tarea_id, enlace_publico, drive_urls, opciones, created_at")
     .eq("musico_id", musicoId)
     .in("proyecto_id", proyIds)
     .eq("estado", "listo")
@@ -313,6 +319,7 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
       hecha: Boolean(t?.hecho),
       referencia: previo?.enlace_publico ?? null,
       referenciaReproducible: archivoDeReferencia(previo) !== null,
+      proyectoReaper: proyectoReaperDe(previo),
       canales: canalesDe(a.instrumento as string),
       // En un EP la referencia es la del tema; si el tema no tiene, no se
       // compara contra el disco entero (no dice nada del tema).

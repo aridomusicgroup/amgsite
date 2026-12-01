@@ -6,6 +6,7 @@ import { getMusicoId } from "@/lib/musico-auth";
 import { getMusico, asignacionesDeMusico, type AsignacionMusico } from "@/lib/musico-data";
 import { SubirParte } from "@/components/musico/SubirParte";
 import { ReferenciaAudio } from "@/components/musico/ReferenciaAudio";
+import { ProyectoReaper } from "@/components/musico/ProyectoReaper";
 
 export const metadata: Metadata = {
   title: "Mis grabaciones — ARIDO",
@@ -168,6 +169,8 @@ function Tarjeta({ a }: { a: AsignacionMusico }) {
         <ReferenciaAudio asignacionId={a.id} urlDrive={a.referencia}
           reproducible={a.referenciaReproducible} titulo={a.cancion} />
       )}
+
+      {a.proyectoReaper && <ProyectoReaper urlDrive={a.proyectoReaper} />}
 
       <SubirParte
         asignacionId={a.id}

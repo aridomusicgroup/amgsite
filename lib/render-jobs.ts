@@ -150,6 +150,17 @@ export interface OpcionesRender {
    */
   musicosExtra?: { musicoId: string; instrumento: string }[];
   /**
+   * Sólo en 'musico': mandarle también un proyecto de REAPER listo para grabar
+   * (un zip por instrumento, con el previo como referencia). Lo arma reaper-sync
+   * y viaja como un archivo más del mismo trabajo. Exige saber qué instrumento
+   * graba cada músico: el nombre de las pistas sale de ahí.
+   */
+  paquete?: boolean;
+  /** Con `paquete`: cuántas pistas lleva un instrumento SIN canales fijos (1 a 4;
+   *  el trombón "a veces graba dos"). Los que tienen canales fijos (charchetas
+   *  L/R) llevan los suyos, sin importar este número. */
+  pistasLibres?: number;
+  /**
    * Este render es parte de una ENTREGA (Entregables + Stems de un golpe). La
    * pone el servidor, nunca el navegador: con ella el aviso de fin de subida
    * palomea "Subir a Drive" y decide si el cliente lo ve (ver lib/entrega.ts).

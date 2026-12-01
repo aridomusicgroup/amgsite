@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { SubirParte } from "@/components/musico/SubirParte";
 import { ReferenciaAudio } from "@/components/musico/ReferenciaAudio";
+import { ProyectoReaper } from "@/components/musico/ProyectoReaper";
 import { previoMusicoEmail } from "@/lib/emails";
 import type { ArchivoMusico } from "@/lib/musico-data";
 
@@ -25,6 +26,11 @@ export default function Page() {
   const correo = previoMusicoEmail({ ...datos, portalUrl: "https://aridomusicgroup.com/musico/entrar?token=ejemplo" });
   // El músico sin portal prendido: el correo sale sin el botón del portal.
   const correoSinPortal = previoMusicoEmail(datos);
+  // Con el proyecto de REAPER para grabar (el zip del instrumento del músico).
+  const correoConProyecto = previoMusicoEmail({
+    ...datos, portalUrl: "https://aridomusicgroup.com/musico/entrar?token=ejemplo",
+    proyectoUrl: "https://drive.google.com/file/d/1zIpPrOyEcToReApEr_0123456789abcdef/view",
+  });
   return (
     <main className="min-h-screen bg-lgb-black text-white p-4 sm:p-8">
       <div className="max-w-xl mx-auto space-y-6">
@@ -37,6 +43,7 @@ export default function Page() {
             ))}
           </dl>
           <ReferenciaAudio asignacionId="a1" urlDrive={drive} reproducible titulo="EFÍMERO" />
+          <ProyectoReaper urlDrive="https://drive.google.com/file/d/1zIpPrOyEcToReApEr_0123456789abcdef/view" />
           <SubirParte asignacionId="a1" canales={[]} destino="EFÍMERO · TRiP MX" duracionRef={186} temaRef="EFÍMERO"
             archivos={[archivo("f1", 0, "efimero wav 1.wav", true), archivo("f2", 1, "efimero wav 2.wav")]} />
         </section>
@@ -49,6 +56,8 @@ export default function Page() {
         </section>
         <p className="text-xs text-white/40">Correo del previo: {correo.subject}</p>
         <iframe title="Correo del previo" srcDoc={correo.html} className="w-full h-[1100px] rounded-xl bg-white" />
+        <p className="text-xs text-white/40">Con el proyecto de REAPER para grabar:</p>
+        <iframe title="Correo del previo con proyecto" srcDoc={correoConProyecto.html} className="w-full h-[1300px] rounded-xl bg-white" />
         <p className="text-xs text-white/40">Mismo correo para un músico SIN portal (no lleva el botón del portal):</p>
         <iframe title="Correo del previo sin portal" srcDoc={correoSinPortal.html} className="w-full h-[1100px] rounded-xl bg-white" />
       </div>

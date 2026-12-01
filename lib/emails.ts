@@ -602,6 +602,8 @@ export function previoMusicoEmail(d: {
   url: string;
   /** Entrada al portal para escucharlo ahí. Sin él (músico sin portal) no hay ese botón. */
   portalUrl?: string | null;
+  /** El zip con el proyecto de REAPER para grabar (enlace de Drive). Sin él no hay ese bloque. */
+  proyectoUrl?: string | null;
 }): { subject: string; html: string } {
   const compas = d.compas?.trim() || null;
   const enlaces = enlacesDelPrevio({ url: d.url, portalUrl: d.portalUrl });
@@ -624,6 +626,17 @@ export function previoMusicoEmail(d: {
         </td></tr>
       </table>`
     : "";
+  // El proyecto de REAPER ya armado para grabar encima. Sólo si el estudio lo
+  // mandó: sin él, el correo queda como antes. Descarga directa, igual que la pista.
+  const proyectoHtml = d.proyectoUrl
+    ? `<table width="100%" cellpadding="0" cellspacing="0" style="background:#141414;border:1px solid #222;border-radius:10px;margin-top:16px;">
+        <tr><td style="padding:12px 14px;">
+          <p style="color:#c42f42;font-size:11px;font-weight:bold;letter-spacing:2px;margin:0 0 6px;">PROYECTO DE REAPER PARA GRABAR</p>
+          <p style="color:#aaa;font-size:13px;line-height:1.45;margin:0 0 10px;">Ya trae la referencia y tus pistas armadas. Descomprímelo en <b style="color:#fff;">Documentos\\ARIDO MUSICOS</b> (en Mac: Documentos/ARIDO MUSICOS) y ábrelo con REAPER. Adentro hay un LEEME con los pasos.</p>
+          <a href="${escHtml(enlacesDelPrevio({ url: d.proyectoUrl }).descarga)}" style="display:block;background:#1d1d1d;border:1px solid #333;color:#fff;text-decoration:none;text-align:center;padding:11px;border-radius:30px;font-size:14px;font-weight:bold;">Descargar el proyecto de REAPER</a>
+        </td></tr>
+      </table>`
+    : "";
   const content = `
     <tr><td>
       <h1 style="color:#fff;font-size:24px;margin:0 0 6px;">Pista lista para grabar 🎷</h1>
@@ -637,6 +650,7 @@ export function previoMusicoEmail(d: {
       ${enlaces.portal
         ? `<a href="${escHtml(enlaces.portal)}" style="display:block;background:#141414;border:1px solid #333;color:#fff;text-decoration:none;text-align:center;padding:13px;border-radius:30px;font-size:15px;font-weight:bold;margin-top:10px;">Escucharla en el portal</a>`
         : ""}
+      ${proyectoHtml}
       <table width="100%" cellpadding="0" cellspacing="0" style="background:#141414;border:1px solid #222;border-radius:10px;margin-top:16px;">
         <tr><td style="padding:12px 14px;">
           <p style="color:#c42f42;font-size:11px;font-weight:bold;letter-spacing:2px;margin:0 0 6px;">CÓMO MANDAR TU PISTA</p>

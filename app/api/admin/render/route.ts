@@ -53,6 +53,16 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: `${x.nombre} no tiene correo registrado. Agrégaselo en Ajustes.` }, { status: 409 });
       }
     }
+    // El proyecto de REAPER nombra las pistas con el instrumento de cada quien: sin
+    // ninguno no hay qué armar, y mejor decirlo aquí que mandar un previo a secas
+    // creyendo que lleva el proyecto.
+    if (o.paquete) {
+      const hayInstrumento = [o.instrumento, ...(o.musicosExtra ?? []).map((e) => e.instrumento)]
+        .some((i) => String(i ?? "").trim());
+      if (!hayInstrumento) {
+        return NextResponse.json({ error: "Para mandar el proyecto de REAPER dile qué va a grabar, o desmarca esa casilla." }, { status: 400 });
+      }
+    }
     if (o.asignar && !o.musicosExtra?.length) {
       if (!m.portal_activo) {
         return NextResponse.json({ error: "Ese músico no tiene el portal prendido. Actívaselo en Ajustes → Músicos o desmarca la casilla." }, { status: 409 });
@@ -61,8 +71,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Dile qué va a grabar, o desmarca lo del portal." }, { status: 400 });
       }
     }
-  } else if (op.op?.musicoId || op.op?.bpm || op.op?.tonalidad || op.op?.asignar || op.op?.instrumento || op.op?.musicosExtra) {
-    return NextResponse.json({ error: "Músico, BPM y tonalidad sólo aplican al previo de músico." }, { status: 400 });
+  } else if (op.op?.musicoId || op.op?.bpm || op.op?.tonalidad || op.op?.asignar || op.op?.instrumento || op.op?.musicosExtra || op.op?.paquete) {
+    return NextResponse.json({ error: "Músico, BPM, tonalidad y el proyecto para grabar sólo aplican al previo de músico." }, { status: 400 });
   }
   // Elegir pistas sólo tiene sentido en stems; en otro tipo sería una elección
   // silenciosamente ignorada.

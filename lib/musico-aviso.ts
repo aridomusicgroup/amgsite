@@ -3,6 +3,8 @@ import { Resend } from "resend";
 import { previoMusicoEmail } from "@/lib/emails";
 import { hacerPublico } from "@/lib/drive-oauth";
 import { makeTokenMusico } from "@/lib/musico-auth";
+import { archivoDeReferencia } from "@/lib/musico-referencia";
+import { elegirPaquete } from "@/lib/musico-paquete";
 import { DOMAINS } from "@/lib/site";
 import type { ResultadoAviso } from "@/lib/render-aviso";
 
@@ -66,7 +68,10 @@ export async function avisarMusicoDeRender(sb: SB, jobId: string): Promise<Resul
   if (job.avisado_en) return { ok: true, omitido: "ya se avisó antes" };
 
   const archivos = (job.drive_urls as { archivo: string; id: string }[] | null) ?? [];
-  if (!archivos.length) return { ok: true, omitido: "no hay archivos en Drive" };
+  // El previo es el primer AUDIO: el proyecto de REAPER para grabar viaja en el
+  // mismo trabajo como un .zip y no debe confundirse con la pista.
+  const previo = archivoDeReferencia({ drive_urls: archivos });
+  if (!previo) return { ok: true, omitido: "no hay archivos en Drive" };
 
   const { data: m } = await sb
     .from("musicos")
@@ -79,20 +84,37 @@ export async function avisarMusicoDeRender(sb: SB, jobId: string): Promise<Resul
   // En un reenvío el archivo ya suele ser público de la vez pasada; `hacerPublico`
   // se traga el 400 de "duplicate" y devuelve la misma URL, así que llamarlo de
   // nuevo no cuesta un permiso extra ni cambia el enlace.
-  const enlace = await hacerPublico(archivos[0].id);
+  const enlace = await hacerPublico(previo.id);
   if (!enlace) return { ok: true, omitido: "no se pudo generar el enlace de Drive" };
+
+  const op = (job.opciones ?? {}) as Record<string, unknown>;
+
+  // El proyecto de ESTE músico: a cada uno le toca el zip de su instrumento. Sin
+  // instrumento en el envío se usa el único de su catálogo, si tiene uno solo.
+  // Si no se puede hacer público no es motivo para no mandar la pista: el correo
+  // sale sin ese bloque y el portal tampoco lo ofrece (ver `paqueteUrl` abajo).
+  const delCatalogo = (m?.instrumentos as string[] | null) ?? [];
+  const instrumento = String(op.instrumento ?? "").trim() || (delCatalogo.length === 1 ? delCatalogo[0] : "");
+  const paquete = elegirPaquete(archivos, instrumento);
+  const proyectoUrl = paquete ? await hacerPublico(paquete.id) : null;
 
   // Se marca ANTES de mandar: si el script reintenta o alguien le pica dos veces
   // al botón, vale más que falte un correo a que al músico le lleguen tres.
+  // `paqueteUrl` queda en las opciones de ESTA fila: es lo que el portal lee para
+  // ofrecer la descarga, y sólo existe si el zip ya es público — así el portal
+  // nunca enseña un enlace que pida permiso.
   await sb
     .from("render_jobs")
-    .update({ avisado_en: new Date().toISOString(), enlace_publico: enlace })
+    .update({
+      avisado_en: new Date().toISOString(),
+      enlace_publico: enlace,
+      ...(proyectoUrl ? { opciones: { ...op, paqueteUrl: proyectoUrl } } : {}),
+    })
     .eq("id", job.id);
 
   const key = process.env.RESEND_API_KEY;
   if (!key) return { ok: true, omitido: "Resend no está configurado" };
 
-  const op = (job.opciones ?? {}) as Record<string, unknown>;
   const mail = previoMusicoEmail({
     musico: String(m?.nombre || "").split(" ")[0] || null,
     proyecto: await tituloDelPrevio(sb, job.proyecto_id as string, job.tarea_id as string | null),
@@ -102,6 +124,7 @@ export async function avisarMusicoDeRender(sb: SB, jobId: string): Promise<Resul
     instrumentos: (m?.instrumentos as string[] | null) ?? [],
     nota: String(op.nota ?? "").trim() || null,
     url: enlace,
+    proyectoUrl,
     // Sin portal prendido (o con el músico dado de baja) el botón llevaría a
     // "sin acceso": mejor no ponerlo. Mismo criterio que `getMusico`.
     portalUrl: m?.activo && m?.portal_activo ? enlaceAlPortal(job.musico_id as string) : null,

@@ -7,6 +7,16 @@ const MAX_PISTAS = 200;
 const RE_GUID_PISTA = /^\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}$/i;
 const MAX_NOMBRE_PISTA = 120;
 
+/**
+ * Pistas por instrumento sin canales fijos en el proyecto para grabar. El tope es
+ * el de `MAX_PISTAS` en `subida-confirmada` (el portal acepta hasta 4 por
+ * instrumento) y el de `PISTAS_MAX` en reaper-sync/proyecto-musico.js.
+ */
+export const PISTAS_LIBRES_MIN = 1;
+export const PISTAS_LIBRES_MAX = 4;
+/** Lo que se propone: el trombonista "a veces graba dos", y una pista vacía no estorba. */
+export const PISTAS_LIBRES_DEFAULT = 2;
+
 export type CadenaStems = NonNullable<OpcionesRender["cadena"]>;
 
 /**
@@ -162,6 +172,20 @@ export function leerOpciones(raw: unknown): { ok: true; op: OpcionesRender | nul
       .map((e) => ({ musicoId: String(e?.musicoId ?? "").trim(), instrumento: String(e?.instrumento ?? "").trim().slice(0, 40) }))
       .filter((e) => /^[0-9a-f-]{36}$/i.test(e.musicoId));
     if (extras.length) op.musicosExtra = extras;
+  }
+
+  // Proyecto de REAPER para grabar. Estricto con `=== true`: reaper-sync arma un
+  // zip por instrumento y sube archivos de decenas de MB; un valor raro no debe
+  // encenderlo por accidente.
+  if (b.paquete === true) {
+    op.paquete = true;
+    if (b.pistasLibres !== undefined && b.pistasLibres !== null && b.pistasLibres !== "") {
+      const n = Number(b.pistasLibres);
+      if (!Number.isInteger(n) || n < PISTAS_LIBRES_MIN || n > PISTAS_LIBRES_MAX) {
+        return { ok: false, error: `Las pistas por instrumento van de ${PISTAS_LIBRES_MIN} a ${PISTAS_LIBRES_MAX}.` };
+      }
+      op.pistasLibres = n;
+    }
   }
 
   if (b.pistas !== undefined && b.pistas !== null) {

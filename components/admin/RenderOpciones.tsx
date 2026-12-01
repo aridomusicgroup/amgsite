@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { X, Loader2, FolderOpen, AlertTriangle, Send, Mic, Layers, VolumeX, GitMerge } from "lucide-react";
+import { X, Loader2, FolderOpen, AlertTriangle, Send, Mic, Layers, VolumeX, GitMerge, Package } from "lucide-react";
 import type {
   ArchivoRpp,
   ProblemaRpp,
@@ -11,6 +11,7 @@ import type {
 } from "@/lib/render-jobs";
 import {
   LIMITE_CADENA_MIN, MIN_POR_STEM_CADENA, minutosCadena, nombresSoloRetorno, pistasEfectivas, type CadenaStems,
+  PISTAS_LIBRES_DEFAULT, PISTAS_LIBRES_MAX, PISTAS_LIBRES_MIN,
 } from "@/lib/render-opciones";
 import { SilenciarPistas } from "@/components/admin/SilenciarPistas";
 import { OndaRango, TOPE_SIN_ONDA, ejeDe } from "@/components/admin/OndaRango";
@@ -117,6 +118,10 @@ export function RenderOpciones({
   // Dejarle además el trabajo en su portal. Prendido por default: mandarle el
   // previo sin asignarle nada lo deja con un correo y un portal vacío.
   const [asignar, setAsignar] = useState(true);
+  // Mandarle además el proyecto de REAPER listo para grabar. Prendido: es lo que
+  // le ahorra armarse su propia sesión, y quitarlo es un clic.
+  const [paquete, setPaquete] = useState(true);
+  const [pistasLibres, setPistasLibres] = useState(PISTAS_LIBRES_DEFAULT);
   const [instrumento, setInstrumento] = useState("");
   // Mandárselo a TODOS los de la venta: se renderiza una vez y se les reenvía.
   const [todos, setTodos] = useState(false);
@@ -298,7 +303,10 @@ export function RenderOpciones({
   const enGrupo = esMusico && todos && deVenta.length > 1;
   const musicoIncompleto =
     esMusico && ((!enGrupo && !musicoId) || !bpm || !Number.isFinite(bpmNum) || bpmNum < 20 || bpmNum > 400 || !tonalidad.trim()
-      || (asignar && !enGrupo && !instrumento.trim()));
+      || ((asignar || paquete) && !enGrupo && !instrumento.trim())
+      // En grupo, el proyecto nombra las pistas con el instrumento de cada quien:
+      // si ninguno lo trae, no hay qué armar.
+      || (paquete && enGrupo && !deVenta.some((m) => m.instrumento.trim())));
   const listo = !!actual && !vacio && !rangoMalo && !sinPistas && !noCabe && !musicoIncompleto && !enviando;
 
   const confirmar = () => {
@@ -316,6 +324,7 @@ export function RenderOpciones({
       op.bpm = bpmNum;
       op.tonalidad = tonalidad.trim();
       op.asignar = asignar;
+      if (paquete) { op.paquete = true; op.pistasLibres = pistasLibres; }
       if (enGrupo) {
         // Se renderiza para el primero y al terminar se les reenvía a los demás.
         op.musicoId = deVenta[0].id;
@@ -323,7 +332,7 @@ export function RenderOpciones({
         op.musicosExtra = deVenta.slice(1).map((m) => ({ musicoId: m.id, instrumento: m.instrumento }));
       } else {
         op.musicoId = musicoId;
-        if (asignar) op.instrumento = instrumento.trim();
+        if (asignar || paquete) op.instrumento = instrumento.trim();
       }
     } else {
       op.avisar = avisar && p.puedeAvisar;
@@ -697,7 +706,43 @@ export function RenderOpciones({
                         </span>
                       </label>
 
-                      {asignar && !enGrupo && (
+                      <label
+                        className={`flex items-start gap-3 px-3 py-2.5 rounded-xl border transition-colors cursor-pointer ${
+                          paquete ? "bg-lgb-red/10 border-lgb-red/40" : "bg-white/5 border-transparent hover:bg-white/10"
+                        }`}
+                      >
+                        <input type="checkbox" checked={paquete} onChange={(e) => setPaquete(e.target.checked)}
+                          className="mt-0.5 accent-lgb-red" />
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5 text-sm text-white">
+                            <Package size={13} /> Incluir proyecto de REAPER para grabar
+                          </span>
+                          <span className="block text-[11px] text-white/40 leading-relaxed mt-0.5">
+                            Un .zip por instrumento con el previo de referencia y las pistas ya armadas
+                            (charchetas: L y R). Le llega por correo y lo ve en su portal. Tarda un
+                            poco más en subir.
+                          </span>
+                        </span>
+                      </label>
+
+                      {paquete && (
+                        <label className="flex items-center justify-between gap-3 px-3">
+                          <span className="text-[11px] text-white/40 leading-relaxed">
+                            Pistas para un instrumento sin canales fijos (trombón y demás)
+                          </span>
+                          <select
+                            value={pistasLibres}
+                            onChange={(e) => setPistasLibres(Number(e.target.value))}
+                            className="bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:border-lgb-red cursor-pointer shrink-0"
+                          >
+                            {Array.from({ length: PISTAS_LIBRES_MAX - PISTAS_LIBRES_MIN + 1 }, (_, i) => PISTAS_LIBRES_MIN + i).map((n) => (
+                              <option key={n} value={n} className="bg-lgb-dark">{n}</option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+
+                      {(asignar || paquete) && !enGrupo && (
                         <label className="block">
                           <span className="block text-[11px] text-white/40 mb-1">
                             Qué va a grabar{" "}
