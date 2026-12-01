@@ -1,5 +1,6 @@
 import { SOCIALS, DOMAINS } from "./site";
 import { FORMATO_PISTA, FORMATO_PREVIO } from "./formato-musico";
+import { enlacesDelPrevio } from "./musico-previo-enlaces";
 
 /**
  * Logo de la marca en los correos. Debe ser URL absoluta y pública: el cliente
@@ -597,9 +598,13 @@ export function previoMusicoEmail(d: {
   instrumentos: string[];
   /** Lo que hoy se dice por WhatsApp y se pierde: "entras en el segundo coro". */
   nota?: string | null;
+  /** El enlace de Drive del archivo. De aquí salen la descarga directa y el respaldo. */
   url: string;
+  /** Entrada al portal para escucharlo ahí. Sin él (músico sin portal) no hay ese botón. */
+  portalUrl?: string | null;
 }): { subject: string; html: string } {
   const compas = d.compas?.trim() || null;
+  const enlaces = enlacesDelPrevio({ url: d.url, portalUrl: d.portalUrl });
   // Con tres datos en un celular "123 bpm" no cabe a 26px y el "bpm" se baja de
   // renglón: letra un poco menor y sin partir.
   const celda = (titulo: string, valor: string, ultima = false) => `
@@ -628,7 +633,10 @@ export function previoMusicoEmail(d: {
         <tr>${celda("TEMPO", `${d.bpm}<span style="font-size:13px;color:#888;"> bpm</span>`)}${celda("TONALIDAD", escHtml(d.tonalidad), !compas)}${compas ? celda("COMPÁS", escHtml(compas), true) : ""}
         </tr>
       </table>
-      <a href="${d.url}" style="display:block;background:#c42f42;color:#fff;text-decoration:none;text-align:center;padding:14px;border-radius:30px;font-size:15px;font-weight:bold;">Escuchar y descargar la pista</a>
+      <a href="${escHtml(enlaces.descarga)}" style="display:block;background:#c42f42;color:#fff;text-decoration:none;text-align:center;padding:14px;border-radius:30px;font-size:15px;font-weight:bold;">Descargar la pista</a>
+      ${enlaces.portal
+        ? `<a href="${escHtml(enlaces.portal)}" style="display:block;background:#141414;border:1px solid #333;color:#fff;text-decoration:none;text-align:center;padding:13px;border-radius:30px;font-size:15px;font-weight:bold;margin-top:10px;">Escucharla en el portal</a>`
+        : ""}
       <table width="100%" cellpadding="0" cellspacing="0" style="background:#141414;border:1px solid #222;border-radius:10px;margin-top:16px;">
         <tr><td style="padding:12px 14px;">
           <p style="color:#c42f42;font-size:11px;font-weight:bold;letter-spacing:2px;margin:0 0 6px;">CÓMO MANDAR TU PISTA</p>
@@ -637,7 +645,7 @@ export function previoMusicoEmail(d: {
           <p style="color:#777;font-size:12px;line-height:1.45;margin:8px 0 0;">Previo para escuchar (opcional): ${escHtml(FORMATO_PREVIO.corto)}.</p>
         </td></tr>
       </table>
-      <p style="color:#666;font-size:12px;margin:14px 0 0;">Se abre en Google Drive. Cualquier duda contéstanos este correo o mándanos WhatsApp.</p>
+      <p style="color:#666;font-size:12px;line-height:1.5;margin:14px 0 0;">Si la descarga no abre, <a href="${escHtml(enlaces.verEnDrive)}" style="color:#999;">ábrela en Google Drive</a>. Cualquier duda contéstanos este correo o mándanos WhatsApp.</p>
     </td></tr>`;
   return { subject: `🎷 ${d.proyecto} — ${d.bpm}bpm en ${d.tonalidad}${compas ? ` · ${compas}` : ""}`, html: wrap(content) };
 }

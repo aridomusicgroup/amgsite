@@ -20,7 +20,9 @@ export const dynamic = "force-dynamic";
  * página no pide nada — dice qué pasó y a dónde escribir.
  */
 const MOTIVOS: Record<string, string> = {
-  vencido: "Ese enlace ya venció. Duran 30 minutos por seguridad.",
+  // Sin cifra a propósito: los enlaces duran distinto según de dónde salen
+  // (el del correo del previo vale 7 días, otros menos) y una cifra fija mentía.
+  vencido: "Ese enlace ya venció. Los enlaces duran poco por seguridad: pide uno nuevo aquí abajo.",
   sinacceso: "Ese enlace ya no tiene acceso al portal.",
   limite: "Demasiados intentos seguidos. Espera unos minutos y vuelve a abrir tu enlace.",
 };

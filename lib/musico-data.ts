@@ -1,5 +1,8 @@
 import { cache } from "react";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import {
+  archivoDeReferencia, elegirReferencia, type ArchivoDeRender, type FilaReferencia,
+} from "@/lib/musico-referencia";
 
 /**
  * Lo que ve un músico externo en /musico.
@@ -49,6 +52,11 @@ export interface AsignacionMusico {
   hecha: boolean;
   /** Enlace del previo de referencia que ya se le mandó, si hay. */
   referencia: string | null;
+  /**
+   * Si el portal puede reproducir esa referencia (hay archivo en Drive detrás).
+   * Con `false` la tarjeta cae al enlace de Drive de siempre.
+   */
+  referenciaReproducible: boolean;
   /**
    * Cuántas pistas se le piden y cómo se llama cada una.
    *
@@ -142,6 +150,50 @@ async function duraciones(sb: ReturnType<typeof supabaseAdmin>, tabla: string, i
   return m;
 }
 
+/**
+ * Los previos terminados que se le mandaron a este músico, del más nuevo al más
+ * viejo. Una sola consulta para la tarjeta y para el reproductor: si cada uno
+ * pidiera lo suyo, podrían dejar de coincidir.
+ */
+function previosDeMusico(sb: ReturnType<typeof supabaseAdmin>, musicoId: string, proyIds: string[]) {
+  return sb.from("render_jobs")
+    .select("id, proyecto_id, tarea_id, enlace_publico, drive_urls, created_at")
+    .eq("musico_id", musicoId)
+    .in("proyecto_id", proyIds)
+    .eq("estado", "listo")
+    .not("enlace_publico", "is", null)
+    .order("created_at", { ascending: false });
+}
+
+/**
+ * El archivo de Drive que se reproduce como "pista de referencia" de una
+ * asignación, o null. Lo usa la ruta del reproductor: aplica la misma regla que
+ * la tarjeta, así que lo que suena es lo que la tarjeta anuncia.
+ */
+export async function referenciaDeAsignacion(
+  musicoId: string,
+  asig: { proyectoId: string; tareaId: string | null },
+): Promise<ArchivoDeRender | null> {
+  try {
+    const sb = supabaseAdmin();
+    let esTema = false;
+    if (asig.tareaId) {
+      const { data: t } = await sb.from("proyecto_tareas").select("es_cancion").eq("id", asig.tareaId).maybeSingle();
+      esTema = Boolean(t?.es_cancion);
+    }
+    const { data } = await previosDeMusico(sb, musicoId, [asig.proyectoId]);
+    return archivoDeReferencia(
+      elegirReferencia((data ?? []) as unknown as FilaReferencia[], {
+        tareaId: asig.tareaId,
+        proyectoId: asig.proyectoId,
+        esTema,
+      }),
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** Sus asignaciones abiertas, con lo que ya subió en cada una. */
 export async function asignacionesDeMusico(musicoId: string): Promise<AsignacionMusico[]> {
   const sb = supabaseAdmin();
@@ -183,13 +235,7 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
         .then((r) => (r.error ? sb.from("proyecto_tareas").select("id, titulo, fecha, hecho, es_cancion").in("id", tareaIds) : r))
       : Promise.resolve({ data: [] as Fila[] }),
     // El previo de referencia que ya se le mandó por correo desde REAPER.
-    sb.from("render_jobs")
-      .select("proyecto_id, tarea_id, enlace_publico, created_at")
-      .eq("musico_id", musicoId)
-      .in("proyecto_id", proyIds)
-      .eq("estado", "listo")
-      .not("enlace_publico", "is", null)
-      .order("created_at", { ascending: false }),
+    previosDeMusico(sb, musicoId, proyIds),
     sb.from("instrumento_pistas").select("instrumento, canales"),
     duraciones(sb, "proyecto_tareas", tareaIds),
     duraciones(sb, "proyectos", proyIds),
@@ -231,18 +277,10 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
     });
   }
 
-  // El más reciente por tarea y por proyecto (vienen ordenados de nuevo a
-  // viejo). Un tema de EP sólo toma el SUYO, nunca el del disco: TRiP MX
-  // mostraba el previo de EFÍMERO en la tarjeta de PROFECÍA porque los dos
-  // temas compartían la llave del proyecto.
-  const refPorTarea = new Map<string, string>();
-  const refPorProyecto = new Map<string, string>();
-  for (const r of refRes.data ?? []) {
-    const enlace = r.enlace_publico as string;
-    const tareaId = r.tarea_id as string | null;
-    if (tareaId && !refPorTarea.has(tareaId)) refPorTarea.set(tareaId, enlace);
-    if (!refPorProyecto.has(r.proyecto_id as string)) refPorProyecto.set(r.proyecto_id as string, enlace);
-  }
+  // Vienen ordenados de nuevo a viejo. La regla de cuál le toca a cada
+  // asignación (un tema de EP sólo toma el SUYO) vive en `musico-referencia.ts`,
+  // la misma que usa el reproductor.
+  const previos = (refRes.data ?? []) as unknown as FilaReferencia[];
 
   return vivas.map((a) => {
     const p = a.proyectos as unknown as Fila | null;
@@ -257,6 +295,11 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
       tonalidad: (tema ? t?.tonalidad : null) ?? delProy.tonalidad,
       compas: (tema ? t?.compas : null) ?? delProy.compas,
     };
+    const previo = elegirReferencia(previos, {
+      tareaId: (a.tarea_id as string | null) ?? null,
+      proyectoId: a.proyecto_id as string,
+      esTema: Boolean(t?.esCancion),
+    });
     return {
       id: a.id as string,
       instrumento: a.instrumento as string,
@@ -268,8 +311,8 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
       tarea: t?.titulo ?? null,
       fechaLimite: t?.fecha ?? null,
       hecha: Boolean(t?.hecho),
-      referencia: (a.tarea_id ? refPorTarea.get(a.tarea_id as string) : undefined)
-        ?? (tema ? null : refPorProyecto.get(a.proyecto_id as string) ?? null),
+      referencia: previo?.enlace_publico ?? null,
+      referenciaReproducible: archivoDeReferencia(previo) !== null,
       canales: canalesDe(a.instrumento as string),
       // En un EP la referencia es la del tema; si el tema no tiene, no se
       // compara contra el disco entero (no dice nada del tema).

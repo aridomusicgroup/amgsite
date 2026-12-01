@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Image from "next/image";
-import { Music2, CalendarClock, ExternalLink, LogOut, Check, ChevronDown } from "lucide-react";
+import { Music2, CalendarClock, LogOut, Check, ChevronDown } from "lucide-react";
 import { getMusicoId } from "@/lib/musico-auth";
 import { getMusico, asignacionesDeMusico, type AsignacionMusico } from "@/lib/musico-data";
 import { SubirParte } from "@/components/musico/SubirParte";
+import { ReferenciaAudio } from "@/components/musico/ReferenciaAudio";
 
 export const metadata: Metadata = {
   title: "Mis grabaciones — ARIDO",
@@ -164,10 +165,8 @@ function Tarjeta({ a }: { a: AsignacionMusico }) {
       )}
 
       {a.referencia && (
-        <a href={a.referencia} target="_blank" rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 text-sm text-blue-300 hover:underline mb-4">
-          <Music2 size={14} /> Escuchar la pista de referencia <ExternalLink size={12} />
-        </a>
+        <ReferenciaAudio asignacionId={a.id} urlDrive={a.referencia}
+          reproducible={a.referenciaReproducible} titulo={a.cancion} />
       )}
 
       <SubirParte

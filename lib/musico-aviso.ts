@@ -2,10 +2,38 @@ import "server-only";
 import { Resend } from "resend";
 import { previoMusicoEmail } from "@/lib/emails";
 import { hacerPublico } from "@/lib/drive-oauth";
+import { makeTokenMusico } from "@/lib/musico-auth";
+import { DOMAINS } from "@/lib/site";
 import type { ResultadoAviso } from "@/lib/render-aviso";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
+
+/**
+ * Cuánto vale el botón "Escucharla en el portal" del correo. Es el mismo plazo
+ * que el "mándame otro enlace" de `/api/musico/enlace`: el correo del previo
+ * hace el papel de un enlace de acceso, así que no debe ser más permisivo que él.
+ */
+const DIAS_ENLACE_PORTAL = 7;
+
+/**
+ * La entrada al portal para el correo del previo, o null si no se puede armar.
+ *
+ * Va por `/musico/entrar`, no por `/musico` a secas: un músico sin sesión abierta
+ * (su cookie dura 30 días) caería en "Ese enlace no es válido", que es lo que
+ * menos se quiere ver al abrir un correo que dice "escúchalo aquí".
+ *
+ * El dominio es FIJO, nunca el Origin de quien llama: desviar este enlace es
+ * desviar la llave del portal (misma regla que `/api/musico/enlace`).
+ */
+function enlaceAlPortal(musicoId: string): string | null {
+  try {
+    return `${DOMAINS.main}/musico/entrar?token=${makeTokenMusico(musicoId, 60 * 24 * DIAS_ENLACE_PORTAL)}`;
+  } catch {
+    // Sin MUSICO_SESSION_SECRET no se puede firmar; el correo sale igual, sin ese botón.
+    return null;
+  }
+}
 
 /**
  * Le manda al músico de sesión el previo sobre el que va a grabar.
@@ -42,7 +70,7 @@ export async function avisarMusicoDeRender(sb: SB, jobId: string): Promise<Resul
 
   const { data: m } = await sb
     .from("musicos")
-    .select("nombre, email, instrumentos")
+    .select("nombre, email, instrumentos, activo, portal_activo")
     .eq("id", job.musico_id)
     .maybeSingle();
   const correo = String(m?.email || "").trim().toLowerCase();
@@ -74,6 +102,9 @@ export async function avisarMusicoDeRender(sb: SB, jobId: string): Promise<Resul
     instrumentos: (m?.instrumentos as string[] | null) ?? [],
     nota: String(op.nota ?? "").trim() || null,
     url: enlace,
+    // Sin portal prendido (o con el músico dado de baja) el botón llevaría a
+    // "sin acceso": mejor no ponerlo. Mismo criterio que `getMusico`.
+    portalUrl: m?.activo && m?.portal_activo ? enlaceAlPortal(job.musico_id as string) : null,
   });
 
   try {

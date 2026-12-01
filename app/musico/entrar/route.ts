@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyTokenMusico, makeSessionMusico, MUSICO_COOKIE, MUSICO_MAX_AGE } from "@/lib/musico-auth";
+import { verifyTokenMusico, makeSessionMusico, getMusicoId, MUSICO_COOKIE, MUSICO_MAX_AGE } from "@/lib/musico-auth";
 import { getMusico } from "@/lib/musico-data";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
 
@@ -28,7 +28,15 @@ export async function GET(req: NextRequest) {
 
   const token = searchParams.get("token") || "";
   const musicoId = token ? verifyTokenMusico(token) : null;
-  if (!musicoId) return NextResponse.redirect(`${origin}/musico/enlace?e=vencido`);
+  if (!musicoId) {
+    // El correo de un previo se abre días después, y su enlace vale 7 días
+    // mientras la sesión dura 30. Un enlace vencido NO debe sacar a quien ya
+    // está dentro: si su cookie sigue viva, simplemente pasa al portal (que
+    // revalida `portal_activo` en cada carga). No abre nada que su cookie no
+    // abriera ya.
+    if (await getMusicoId()) return NextResponse.redirect(`${origin}/musico`);
+    return NextResponse.redirect(`${origin}/musico/enlace?e=vencido`);
+  }
 
   // Que el enlace esté firmado no basta: si le apagaron el portal desde que se
   // mandó, no entra.
