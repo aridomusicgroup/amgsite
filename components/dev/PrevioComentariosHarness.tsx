@@ -5,6 +5,7 @@ import { PrevioClienteLanzador } from "@/components/admin/PrevioClienteLanzador"
 import { ComentariosCliente } from "@/components/admin/proyecto-detalle/ComentariosCliente";
 import { preguntarPrevioCliente } from "@/lib/entrega-cliente";
 import type { RenderDelPedido } from "@/lib/cuenta-cliente";
+import type { RenderEnCurso } from "@/lib/render-en-curso";
 import type { ComentarioDelCliente, ComentarioPrevio } from "@/lib/previo-comentarios";
 import type { Renderizable } from "@/lib/render-jobs";
 
@@ -16,6 +17,16 @@ const RENDERS: RenderDelPedido[] = [
   { jobId: "j1", tipo: "previo", previoNum: 1, fecha: hace(60 * 30), tareaId: null, tema: null,
     archivos: [{ idx: 0, nombre: "EL NECIO previo 1.wav", audio: true }] },
 ];
+
+// Lo que se le está preparando al cliente: una fase de cada una, y una pasada de tiempo.
+const EN_CURSO: RenderEnCurso[] = [
+  { jobId: "e1", tipo: "previo", previoNum: 3, fase: "procesando", desde: hace(2), esperadoMin: 4, tema: null },
+  { jobId: "e2", tipo: "entregables", previoNum: null, fase: "subiendo", desde: hace(7), esperadoMin: 10, tema: "LA KHABALAH" },
+  { jobId: "e3", tipo: "stems", previoNum: null, fase: "cola", desde: hace(0), esperadoMin: 6, tema: null },
+  { jobId: "e4", tipo: "previo", previoNum: 2, fase: "terminando", desde: hace(14), esperadoMin: 4, tema: null },
+];
+// El sondeo del banco: contesta lo mismo 20 s y luego "ya terminó todo", para ver el cambio.
+const ARRANCO = Date.now();
 
 const YA: ComentarioDelCliente[] = [
   { id: "c1", jobId: "j1", texto: "El bajo se come la voz en el verso 2.\nY el coro final se corta muy rápido.", segundo: 83, creadoAt: hace(60 * 28), atendido: true },
@@ -46,6 +57,7 @@ if (typeof window !== "undefined" && !(window as unknown as { __bancoPrevioCom?:
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "Content-Type": "application/json" } });
+    if (url.includes("/renders-en-curso")) return json({ jobs: Date.now() - ARRANCO < 20_000 ? EN_CURSO : [] });
     if (url.includes("/comentarios")) {
       const b = JSON.parse(String(init?.body ?? "{}"));
       await new Promise((r) => setTimeout(r, 500));
@@ -73,7 +85,7 @@ export function PrevioComentariosHarness() {
 
       <div className="max-w-2xl mx-auto">
         <h2 className="text-white/40 text-xs uppercase tracking-wide mb-1">Panel del cliente</h2>
-        <RendersPedido pedidoId="o1" renders={RENDERS} concepto="EL NECIO" comentarios={YA} />
+        <RendersPedido pedidoId="o1" renders={RENDERS} enCurso={EN_CURSO} concepto="EL NECIO" comentarios={YA} />
 
         <h2 className="text-white/40 text-xs uppercase tracking-wide mt-10 mb-3">Panel del equipo · Resumen del proyecto</h2>
         <ComentariosCliente comentarios={EQUIPO} onVerTareas={() => {}} />

@@ -5,6 +5,7 @@ import { Music4, Package, Layers, Loader2, Music2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { RenderOpciones } from "./RenderOpciones";
 import type { Renderizable, TipoRender, RenderJob, OpcionesRender, MusicoLite } from "@/lib/render-jobs";
+import { MINUTOS_RENDER, minutosEsperados } from "@/lib/render-en-curso";
 
 /**
  * Lo que comparten la lista de REAPER y la ficha de un proyecto: los cuatro
@@ -21,7 +22,7 @@ export const EN_VUELO = ["pendiente", "renderizando", "subiendo"];
  * cadena de plugins completa. Se muestra en pantalla porque sin esto un
  * "en cola" de 12 minutos se ve idéntico a que algo se trabó.
  */
-export const MINUTOS: Record<TipoRender, number> = { previo: 4, entregables: 10, stems: 6, musico: 4, cuantizar: 2 };
+export const MINUTOS: Record<TipoRender, number> = MINUTOS_RENDER;
 
 export const TIPO_TXT: Record<string, string> = { previo: "Previo", entregables: "Entregables", stems: "Stems", musico: "Previo músico", cuantizar: "Cuadrar a la rejilla" };
 
@@ -151,8 +152,7 @@ export function EnCurso({ job }: { job: RenderJob }) {
 
   const min = Math.max(0, Math.floor((ahora - new Date(job.createdAt).getTime()) / 60000));
   // Los stems cuentan como dobles salvo que se haya apagado (ver RenderOpciones).
-  const doble = job.opciones?.doble ?? job.tipo === "stems";
-  const esperado = Math.round((MINUTOS[job.tipo] ?? 8) * (doble && job.tipo !== "stems" ? 2 : 1));
+  const esperado = minutosEsperados(job.tipo, job.opciones);
   const tarde = min > esperado + 5;
   const etiquetas = [
     job.opciones?.doble === true && "doble",

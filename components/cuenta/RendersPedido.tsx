@@ -5,6 +5,8 @@ import type { RenderDelPedido } from "@/lib/cuenta-cliente";
 import type { ComentarioDelCliente } from "@/lib/previo-comentarios";
 import { DescargarTodo } from "./DescargarTodo";
 import { ComentariosPrevio } from "./ComentariosPrevio";
+import { RendersEnCursoLista, useRendersEnCurso } from "./RendersEnCurso";
+import type { RenderEnCurso } from "@/lib/render-en-curso";
 
 /**
  * Lo que el estudio le compartió al cliente: previos para escuchar y archivos
@@ -126,12 +128,17 @@ function Tarjeta({ pedidoId, r, tenue, concepto, comentarios, puedeComentar }: {
   );
 }
 
-export function RendersPedido({ pedidoId, renders, concepto, comentarios }: {
+export function RendersPedido({ pedidoId, renders, concepto, comentarios, enCurso }: {
   pedidoId: string; renders: RenderDelPedido[]; concepto?: string;
   /** null = la tabla de comentarios todavía no existe: no se muestra la caja. */
   comentarios: ComentarioDelCliente[] | null;
+  /** Lo que se le está preparando ahora mismo (con su "loading"). */
+  enCurso: RenderEnCurso[];
 }) {
-  if (!renders.length) return null;
+  // Se llama ANTES del retorno temprano: aunque ahora no haya nada, sigue
+  // preguntando para enterarse si el estudio le manda algo con la página abierta.
+  const vivos = useRendersEnCurso(pedidoId, enCurso);
+  if (!renders.length && !vivos.length) return null;
 
   // Lo final primero: es lo que vino a buscar.
   const finales = renders.filter((r) => r.tipo !== "previo");
@@ -149,6 +156,9 @@ export function RendersPedido({ pedidoId, renders, concepto, comentarios }: {
     <section className="mt-8">
       <h3 className="text-white/40 text-xs uppercase tracking-wide mb-3">Tu material</h3>
       <div className="flex flex-col gap-3">
+        {/* Lo que se está haciendo ahora va hasta arriba: es lo que acaba de pedirse. */}
+        <RendersEnCursoLista jobs={vivos} />
+
         {finales.map((r) => <Tarjeta key={r.jobId} pedidoId={pedidoId} r={r} concepto={concepto} />)}
 
         {[...grupos.entries()].map(([k, lista]) => {

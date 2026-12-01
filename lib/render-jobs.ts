@@ -1,5 +1,6 @@
 import "server-only";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { ATASCO_MIN } from "@/lib/render-en-curso";
 
 /**
  * Cola de renders de REAPER (ver supabase-render-jobs.sql).
@@ -463,9 +464,6 @@ export interface RendersEnCurso {
   renderizando: number;
   subiendo: number;
 }
-
-/** El mismo plazo con que la barredora de reaper-sync (jobs.js) suelta un render. */
-const ATASCO_MIN = 45;
 
 /**
  * Cuántos renders hay en vuelo, para la onda junto a "REAPER" en el menú.

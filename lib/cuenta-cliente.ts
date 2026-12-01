@@ -4,6 +4,7 @@ import { saldoDeVenta } from "@/lib/cobranza";
 import { paraCliente, type ComentarioDelCliente } from "@/lib/previo-comentarios";
 import { comentariosDeProyecto } from "@/lib/previo-comentarios-server";
 import { finiquitadoProyecto, liberarEntregas, marcaDe, urlDePago, ventaLiquidada, cuentaCobro, retenidoHastaLiquidar, avisoRetenido } from "@/lib/entrega";
+import { rendersEnCursoParaCliente, esSueltoRetenible, CADUCA_HORAS, type FilaRender, type RenderEnCurso } from "@/lib/render-en-curso";
 
 /**
  * Capa de datos del panel de CLIENTE (/cuenta): elegibilidad de acceso,
@@ -524,6 +525,62 @@ export async function rendersDelPedido(email: string, orderId: string): Promise<
     // La columna `compartir` puede no existir todavía (SQL sin correr): el
     // panel del cliente no debe romperse por eso.
     return [];
+  }
+}
+
+/**
+ * Los renders que el estudio le mandó a este cliente y todavía se están
+ * haciendo, para enseñarle el avance en su cuenta (previo, entregables, stems).
+ *
+ * Qué cuenta y qué no lo decide `rendersEnCursoParaCliente`. Aquí sólo se
+ * traen las filas y se le pone nombre al tema. Lo devuelto viaja al navegador:
+ * no se agrega nada que no deba ver (opciones, errores, enlaces de Drive).
+ * Lo que se esconde (previos internos, músicos, entregas sin aviso, lo que se
+ * quedó atorado) lo decide esa función; ver también `esSueltoRetenible`: un
+ * entregable o stem final suelto con saldo pendiente no se enseña, porque
+ * nunca vería cómo acaba. Las entregas (Preparar entrega) sí, y al terminar
+ * les sale el aviso de "se desbloquean al liquidar".
+ *
+ * Devuelve `[]` si el pedido no es suyo o no hay nada corriendo, y `null` si
+ * FALLÓ la consulta: quien llama no debe confundir un error con "ya terminó
+ * todo" (haría desaparecer las tarjetas y refrescar la página de balde).
+ */
+export async function rendersEnCursoDelPedido(email: string, orderId: string): Promise<RenderEnCurso[] | null> {
+  const proy = await proyectoDelPedido(email, orderId);
+  if (!proy) return [];
+
+  const sb = supabaseAdmin();
+  try {
+    const desde = new Date(Date.now() - CADUCA_HORAS * 3_600_000).toISOString();
+    const { data, error } = await sb
+      .from("render_jobs")
+      .select("id, tipo, estado, previo_num, tarea_id, created_at, updated_at, compartir, opciones")
+      .eq("proyecto_id", proy.proyectoId)
+      .in("tipo", ["previo", "entregables", "stems"])
+      // En vuelo, o ya listo pero de una entrega que todavía no se cierra. El
+      // `error` entra sólo para saber que un hermano de la entrega falló.
+      .or("estado.in.(pendiente,renderizando,subiendo,error),and(estado.eq.listo,compartir.eq.false)")
+      .gte("created_at", desde);
+    // Sin la columna `compartir` (SQL sin correr) tampoco se puede saber: se calla, pero no como "terminó".
+    if (error) return null;
+
+    const filas = (data ?? []) as FilaRender[];
+    // El saldo sólo se consulta si hay algo que dependa de él.
+    const finiquitado = filas.some(esSueltoRetenible) ? await finiquitadoProyecto(sb, proy.proyectoId) : true;
+    const base = rendersEnCursoParaCliente(filas, Date.now(), finiquitado);
+    if (!base.length) return [];
+
+    const idsTema = [...new Set(base.map((j) => j.tareaId).filter((t): t is string => Boolean(t)))];
+    const temas = new Map<string, string>();
+    if (idsTema.length) {
+      // Si esto falla sólo se pierde el nombre del tema: no es motivo para esconder el avance.
+      const { data: ts } = await sb.from("proyecto_tareas").select("id, titulo").in("id", idsTema);
+      for (const t of ts ?? []) temas.set(t.id as string, t.titulo as string);
+    }
+
+    return base.map(({ tareaId, ...resto }) => ({ ...resto, tema: tareaId ? temas.get(tareaId) ?? null : null }));
+  } catch {
+    return null;
   }
 }
 
