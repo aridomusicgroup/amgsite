@@ -24,8 +24,9 @@ export function ProyectoReaper({ urlDrive }: { urlDrive: string }) {
       </div>
       <p className="text-[11px] text-white/40 leading-relaxed">
         Ya trae la referencia y tus pistas armadas. Descomprímelo en{" "}
-        <span className="text-white/60">Documentos\ARIDO MUSICOS</span> y ábrelo con REAPER;
-        adentro hay un LEEME con los pasos.
+        <span className="text-white/60">Documentos\ARIDO MUSICOS</span> y ábrelo con REAPER.
+        Adentro hay un LEEME y el script <span className="text-white/60">ARIDO - Exportar y enviar</span>,
+        que exporta tus pistas sin efectos y deja todo listo para subir.
       </p>
     </div>
   );

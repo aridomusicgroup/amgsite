@@ -632,7 +632,7 @@ export function previoMusicoEmail(d: {
     ? `<table width="100%" cellpadding="0" cellspacing="0" style="background:#141414;border:1px solid #222;border-radius:10px;margin-top:16px;">
         <tr><td style="padding:12px 14px;">
           <p style="color:#c42f42;font-size:11px;font-weight:bold;letter-spacing:2px;margin:0 0 6px;">PROYECTO DE REAPER PARA GRABAR</p>
-          <p style="color:#aaa;font-size:13px;line-height:1.45;margin:0 0 10px;">Ya trae la referencia y tus pistas armadas. Descomprímelo en <b style="color:#fff;">Documentos\\ARIDO MUSICOS</b> (en Mac: Documentos/ARIDO MUSICOS) y ábrelo con REAPER. Adentro hay un LEEME con los pasos.</p>
+          <p style="color:#aaa;font-size:13px;line-height:1.45;margin:0 0 10px;">Ya trae la referencia y tus pistas armadas. Descomprímelo en <b style="color:#fff;">Documentos\\ARIDO MUSICOS</b> (en Mac: Documentos/ARIDO MUSICOS) y ábrelo con REAPER. Adentro hay un LEEME y el script <b style="color:#fff;">ARIDO - Exportar y enviar</b>, que exporta tus pistas sin efectos y deja todo listo para subir.</p>
           <a href="${escHtml(enlacesDelPrevio({ url: d.proyectoUrl }).descarga)}" style="display:block;background:#1d1d1d;border:1px solid #333;color:#fff;text-decoration:none;text-align:center;padding:11px;border-radius:30px;font-size:14px;font-weight:bold;">Descargar el proyecto de REAPER</a>
         </td></tr>
       </table>`
