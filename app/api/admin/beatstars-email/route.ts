@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { registrarPagoDeContado } from "@/lib/fidelidad-server";
+import { parseEmail, esVentaReal, motivoDescarte } from "@/lib/beatstars-email";
 
 export const dynamic = "force-dynamic";
 
@@ -41,71 +42,8 @@ const COMISION_PCT = 0.065;
 // Recibe el correo de venta de BeatStars (reenviado por un Google Apps Script) y
 // lo convierte en una VENTA + CONTACTO en el ERP. Protegido por un secreto
 // compartido (BEATSTARS_EMAIL_SECRET). Idempotente por el messageId del correo.
+// El análisis del texto y la decisión de "¿es venta?" viven en lib/beatstars-email.ts.
 // ─────────────────────────────────────────────────────────────────────────────
-function parseEmail(body: string) {
-  const text = (body || "").replace(/\r/g, "");
-
-  // Email del comprador: el primero que NO sea de beatstars
-  const emails = (text.match(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g) || []).filter((e) => !/beatstars/i.test(e));
-  const email = emails[0] ? emails[0].toLowerCase() : null;
-
-  // Total: "Total $ 50.00" o el primer monto con centavos
-  const tM = text.match(/total[^\d$]*\$?\s*([\d,]+\.\d{2})/i) || text.match(/\$\s*([\d,]+\.\d{2})/);
-  const total = tM ? parseFloat(tM[1].replace(/,/g, "")) : 0;
-
-  // Nombre del beat: lo que va entre comillas (ej. "CULPABLE$")
-  const qM = text.match(/["“]([^"”]{2,})["”]/);
-  const beat = qM ? qM[1].trim() : null;
-
-  // Licencia: la línea que menciona "License/Licencia"
-  const lM =
-    text.match(/((?:basic|premium|unlimited|trackout|exclusive|pro)[^\n]*licen[^\n]*)/i) ||
-    text.match(/(licen[^\n]*)/i);
-  const licencia = lM ? lM[1].trim() : null;
-
-  // Nombre del comprador: la línea no vacía justo antes del email
-  let nombre: string | null = null;
-  let direccion: string | null = null;
-  if (email) {
-    const idx = text.toLowerCase().indexOf(email);
-    const prev = text.slice(0, idx).split("\n").map((s) => s.trim()).filter(Boolean);
-    const cand = prev[prev.length - 1];
-    if (cand && !/cliente|customer/i.test(cand) && cand.length < 60) nombre = cand;
-
-    // Dirección: primera línea "de domicilio" justo DESPUÉS del email (bloque Cliente).
-    const after = text.slice(idx + email.length).split("\n").map((s) => s.trim()).filter(Boolean);
-    for (const line of after.slice(0, 3)) {
-      if (/@/.test(line)) continue;                                  // otro correo
-      if (/phone|tel[eé]?fono|celular|mobile|whats/i.test(line)) continue; // línea de teléfono
-      if (/^\$|total|licen|order|receipt|beatstars|thank/i.test(line)) continue; // pie/venta
-      if (/\d/.test(line) && /[a-záéíóúñ]/i.test(line) && line.length >= 8 && line.length <= 120) {
-        direccion = line; break;
-      }
-    }
-  }
-
-  // Teléfono: solo si viene etiquetado o en formato internacional (+52…), para no
-  // confundirlo con el CP ni con el número de la casa en la dirección.
-  let telefono: string | null = null;
-  const telM = text.match(/(?:phone|tel[eé]?fono|tel|celular|mobile|whats\w*)[^\d+]{0,12}([+]?\d[\d\s().-]{6,}\d)/i);
-  if (telM) telefono = telM[1].replace(/[^\d+]/g, "");
-  if (!telefono) {
-    const intl = text.match(/\+\d[\d\s().-]{7,}\d/);
-    if (intl) telefono = intl[0].replace(/[^\d+]/g, "");
-  }
-
-  // Tipo de venta (mapeado al estilo del sheet)
-  let tipo = "Licencia (BeatStars)";
-  if (licencia) {
-    if (/exclusiv/i.test(licencia)) tipo = "Exclusividad";
-    else if (/basic/i.test(licencia)) tipo = "Licencia básica";
-    else if (/premium/i.test(licencia)) tipo = "Licencia premium";
-    else tipo = licencia;
-  }
-
-  return { email, total, beat, licencia, nombre, tipo, direccion, telefono };
-}
-
 export async function POST(req: NextRequest) {
   const secret = process.env.BEATSTARS_EMAIL_SECRET;
   if (!secret) return NextResponse.json({ error: "No configurado" }, { status: 503 });
@@ -115,10 +53,11 @@ export async function POST(req: NextRequest) {
   if (!b.body) return NextResponse.json({ error: "Falta el cuerpo del correo" }, { status: 400 });
 
   const p = parseEmail(String(b.body));
-  // Solo es venta si hay un total real (evita ventas fantasma de correos de
-  // marketing u otros de BeatStars que traen correo pero no monto).
-  if (!(p.total > 0)) {
-    return NextResponse.json({ ok: true, skipped: "sin total (no es venta)", parsed: p });
+  // Solo es venta el aviso con recibo: monto + correo del comprador + total
+  // etiquetado (o beat y licencia). Los correos de marketing de BeatStars traen
+  // precios en dólares pero nunca al comprador (dic 2026: 7 ventas fantasma).
+  if (!esVentaReal(p)) {
+    return NextResponse.json({ ok: true, skipped: motivoDescarte(p), parsed: p });
   }
 
   const sb = supabaseAdmin();
