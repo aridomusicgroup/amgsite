@@ -7,6 +7,8 @@ import { getMusico, asignacionesDeMusico, type AsignacionMusico } from "@/lib/mu
 import { SubirParte } from "@/components/musico/SubirParte";
 import { ReferenciaAudio } from "@/components/musico/ReferenciaAudio";
 import { ProyectoReaper } from "@/components/musico/ProyectoReaper";
+import { CodigoReaper } from "@/components/musico/CodigoReaper";
+import { codigoDeEnvio } from "@/lib/musico-envio-server";
 
 export const metadata: Metadata = {
   title: "Mis grabaciones — ARIDO",
@@ -83,7 +85,7 @@ export default async function MusicoPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {pendientes.map((a) => <Tarjeta key={a.id} a={a} />)}
+            {pendientes.map((a) => <Tarjeta key={a.id} a={a} musicoId={id} />)}
 
             {entregadas.length > 0 && (
               // <details> y no un botón: esto es una página de servidor y no
@@ -99,7 +101,7 @@ export default async function MusicoPage() {
                   <ChevronDown size={15} className="shrink-0 transition-transform group-open:rotate-180" />
                 </summary>
                 <div className="px-2.5 pb-2.5 space-y-3">
-                  {entregadas.map((a) => <Tarjeta key={a.id} a={a} />)}
+                  {entregadas.map((a) => <Tarjeta key={a.id} a={a} musicoId={id} />)}
                 </div>
               </details>
             )}
@@ -114,7 +116,9 @@ export default async function MusicoPage() {
   );
 }
 
-function Tarjeta({ a }: { a: AsignacionMusico }) {
+function Tarjeta({ a, musicoId }: { a: AsignacionMusico; musicoId: string }) {
+  // El código de envío sólo se ofrece donde hay proyecto de REAPER (y por tanto script).
+  const codigo = a.proyectoReaper ? codigoDeEnvio(musicoId, a.id) : null;
   const vencida = a.fechaLimite && !a.hecha && a.fechaLimite < new Date().toISOString().slice(0, 10);
   const hechas = subidas(a);
   const total = piden(a);
@@ -171,6 +175,7 @@ function Tarjeta({ a }: { a: AsignacionMusico }) {
       )}
 
       {a.proyectoReaper && <ProyectoReaper urlDrive={a.proyectoReaper} />}
+      {codigo && <CodigoReaper codigo={codigo} />}
 
       <SubirParte
         asignacionId={a.id}

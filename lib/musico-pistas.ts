@@ -20,6 +20,23 @@ type SB = any;
 
 const norm = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
 
+/**
+ * Los canales fijos de un instrumento (`instrumento_pistas.canales`, p. ej. Charchetas
+ * = "L, R"). Vacío = sin canales fijos: una pista, o hasta 4 libres como el trombón.
+ * `null` si no se pudo leer: no es lo mismo que "sin canales", y tratarlo así mandaría
+ * "CHARCHETAS" al hueco 0 en vez de preguntar.
+ */
+export async function canalesDeInstrumento(sb: SB, instrumento: string): Promise<string[] | null> {
+  const { data: mapa, error } = await sb.from("instrumento_pistas").select("instrumento, canales");
+  if (error) {
+    console.error("canalesDeInstrumento:", error.message);
+    return null;
+  }
+  const fila = ((mapa ?? []) as { instrumento: string; canales: string | null }[])
+    .find((m) => norm(String(m.instrumento)) === norm(instrumento));
+  return String(fila?.canales ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+}
+
 /** Los slots de sus pistas vigentes. Una pista que se está retirando ya no cuenta. */
 async function slotsVigentes(sb: SB, asignacionId: string): Promise<Set<number>> {
   const leer = (cols: string) => sb.from("musico_archivos").select(cols).eq("asignacion_id", asignacionId).eq("clase", "stem");

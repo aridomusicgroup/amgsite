@@ -327,7 +327,7 @@ export async function descargarThumbnail(url: string): Promise<{ data: ArrayBuff
 export async function papeleraCarpeta(folderId: string): Promise<boolean> {
   const token = await getAccessToken();
   if (!token) return false;
-  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${folderId}?supportsAllDrives=true`, {
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(folderId)}?supportsAllDrives=true`, {
     method: "PATCH",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify({ trashed: true }),
@@ -346,7 +346,7 @@ export async function papeleraCarpeta(folderId: string): Promise<boolean> {
 export async function hacerPublico(fileId: string): Promise<string | null> {
   const token = await getAccessToken();
   if (!token) return null;
-  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions`, {
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
     body: JSON.stringify({ role: "reader", type: "anyone" }),
@@ -385,7 +385,7 @@ export async function compartirConCorreo(
   if (!correo.includes("@")) return false;
 
   const res = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${fileId}/permissions?sendNotificationEmail=false&supportsAllDrives=true`,
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions?sendNotificationEmail=false&supportsAllDrives=true`,
     {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -402,7 +402,7 @@ export async function compartirConCorreo(
 export async function quitarPublico(fileId: string): Promise<boolean> {
   const token = await getAccessToken();
   if (!token) return false;
-  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}/permissions/anyoneWithLink`, {
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions/anyoneWithLink`, {
     method: "DELETE",
     headers: { authorization: `Bearer ${token}` },
   });

@@ -359,6 +359,29 @@ export async function asignacionDeMusico(
 }
 
 /**
+ * ¿Esa asignación sigue abierta? Mismo criterio que decide qué se le muestra en el
+ * portal: el proyecto no está cerrado ni cancelado y no espera la firma del acuerdo.
+ *
+ * Lo usa el envío desde REAPER, cuyo código vive 48 h: si el proyecto se cierra en
+ * ese tiempo, el código ya no debe seguir recibiendo pistas. Sin la columna nueva
+ * (`acuerdo_pendiente`) cae al respaldo, igual que `asignacionesDeMusico`.
+ */
+export async function asignacionAbierta(asignacionId: string): Promise<boolean> {
+  try {
+    const sb = supabaseAdmin();
+    const completo = await sb.from("musico_asignaciones")
+      .select("id, proyectos(estado, acuerdo_pendiente)").eq("id", asignacionId).maybeSingle();
+    const fila = completo.error
+      ? (await sb.from("musico_asignaciones").select("id, proyectos(estado)").eq("id", asignacionId).maybeSingle()).data
+      : completo.data;
+    const p = (fila as unknown as { proyectos: { estado: string; acuerdo_pendiente?: boolean | null } | null } | null)?.proyectos;
+    return Boolean(p) && !ESTADOS_CERRADOS.includes(String(p?.estado)) && !p?.acuerdo_pendiente;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Los músicos a los que SÍ se les puede asignar trabajo hoy.
  *
  * Filtra por `portal_activo` porque asignarle a alguien sin portal es escribir
