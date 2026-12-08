@@ -8,6 +8,9 @@
 const GQL = "https://core.prod.beatstars.net/graphql?op=getNewTrackV3";
 const QUERY =
   "query getNewTrackV3($id: String!){ track(id:$id){ id title streamUrl price tags status bundle { waveform { url } } } }";
+// BeatStars contesta 403 al user-agent por defecto de Node ("node"): hay que
+// identificarse con un nombre de cliente propio.
+const USER_AGENT = "beat-catalog-client/1.0";
 
 /** Construye la URL determinística de la portada (webp) por tamaño. */
 function artwork(id: string, size: number): string {
@@ -54,9 +57,14 @@ export async function fetchBeatFromBeatStars(input: string): Promise<FetchedBeat
   const id = await resolveBeatStarsId(input);
   const res = await fetch(GQL, {
     method: "POST",
-    headers: { "content-type": "application/json", origin: "https://www.beatstars.com" },
+    headers: {
+      "content-type": "application/json",
+      origin: "https://www.beatstars.com",
+      "user-agent": USER_AGENT,
+    },
     body: JSON.stringify({ operationName: "getNewTrackV3", variables: { id }, query: QUERY }),
   });
+  if (!res.ok) throw new Error(`BeatStars rechazó la consulta de ${id} (HTTP ${res.status}).`);
   const json = await res.json().catch(() => null);
   const t = json?.data?.track;
   if (!t) throw new Error(`BeatStars no devolvió datos para ${id}.`);
