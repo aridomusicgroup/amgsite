@@ -89,6 +89,25 @@ const lista: BeatListaAdmin[] = crudo.slice(0, 8).map((b, i) => ({
   precioPropio: i === 0,
 }));
 
+const porPublicar = {
+  puedeRenderizar: true,
+  faltaSql: false,
+  etiquetas: ["corrido tumbado type beat", "natanael cano type beat"],
+  beats: [
+    {
+      proyectoId: "p1", folio: "P0091", titulo: "ÁRIDO X ALE JINXH 3 (BEAT REEL)", bpm: null, tonalidad: "Dm", reaperListo: true,
+      carpetaUrl: "https://drive.google.com/drive/folders/x", archivos: { MP3: 1, WAV: 1, STEMS: 0 },
+      renders: { entregables: { estado: "listo", error: null }, stems: { estado: "renderizando", error: null } },
+      paquete: "X:\REAPER Media\LATINOGANG\CATALOGO\BEAT\BEATSTARS", esperandoAudio: false,
+    },
+    {
+      proyectoId: "p2", folio: "P0140", titulo: "NOCHES EN CULIACÁN", bpm: 128, tonalidad: "F#m", reaperListo: true,
+      carpetaUrl: "https://drive.google.com/drive/folders/y", archivos: { MP3: 1, WAV: 1, STEMS: 7 },
+      renders: { entregables: null, stems: null }, paquete: null, esperandoAudio: true,
+    },
+  ],
+};
+
 if (typeof window !== "undefined" && !(window as unknown as { __bancoBeat?: boolean }).__bancoBeat) {
   (window as unknown as { __bancoBeat?: boolean }).__bancoBeat = true;
   const real = window.fetch.bind(window);
@@ -96,6 +115,7 @@ if (typeof window !== "undefined" && !(window as unknown as { __bancoBeat?: bool
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (url.includes("/api/admin/catalog")) return json({ beats: lista, total: lista.length });
+    if (url.includes("/api/admin/beat-publicar")) return json(init?.method === "POST" ? { ok: true, activados: 0 } : porPublicar);
     if (url.includes("/entrega")) {
       return json({ ok: true, revision: {
         id: beat.id, title: beat.title, origen: "original", archivos: { MP3: 1, WAV: 1, STEMS: 0 }, sueltos: 2, estado: "parcial",

@@ -3,6 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Music2, Trash2, Plus, ExternalLink, AlertTriangle, VolumeX, Eye, ChevronRight, Star, Search } from "lucide-react";
 import { AuditoriaEntrega } from "@/components/admin/AuditoriaEntrega";
+import { BeatsPorPublicar } from "@/components/admin/BeatsPorPublicar";
 import type { BeatListaAdmin } from "@/lib/beat-admin";
 
 type CatalogItem = BeatListaAdmin;
@@ -175,6 +176,8 @@ export function AddBeatPanel() {
       <p className="text-white/40 text-sm mb-6">
         Pega el link de BeatStars y el sistema jala portada, audio y datos. Aparece en la tienda al instante (sin deploy).
       </p>
+
+      <BeatsPorPublicar onPublicado={load} />
 
       {/* Formulario */}
       <form onSubmit={submit} className="bg-white/[0.03] border border-white/10 rounded-2xl p-5 space-y-3 mb-8">

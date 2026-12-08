@@ -9,6 +9,9 @@ import { anclarCarpeta } from "@/lib/carpeta-reaper";
 import { crearTareasDeProyecto, crearTareasDeCanciones, parseInstrumentos } from "@/lib/produccion-tareas";
 import { crearPedidoDeProyecto } from "@/lib/pedido-sync";
 import { papeleraCarpeta } from "@/lib/drive-oauth";
+import { carpetaDelProyecto } from "@/lib/proyecto-carpeta";
+import { carpetasDeEntrega } from "@/lib/beat-proyecto-drive";
+import { esBeatDeCanal } from "@/lib/beat-proyecto";
 import { normalizarMedio } from "@/lib/medios-pago";
 import { pagoAlRegistrar } from "@/lib/fidelidad";
 import { limpiarCompas } from "@/lib/compas";
@@ -161,6 +164,15 @@ export async function POST(req: NextRequest) {
     const toziId = (tozi?.[0]?.id as string | undefined) ?? null;
     const rows = DISTRIBUCION.map((titulo, i) => ({ proyecto_id: proy.id, titulo, responsable_id: toziId, orden: i, visible_cliente: false }));
     await sb.from("proyecto_tareas").insert(rows);
+  }
+
+  // Un beat para canal nace con su carpeta de Drive. Si Drive está caído, el
+  // proyecto se crea igual: la carpeta se arma en el primer render.
+  if (proy?.id && esBeatDeCanal(fila)) {
+    try {
+      const carpetaBeat = await carpetaDelProyecto(sb, proy.id);
+      if (carpetaBeat) await carpetasDeEntrega(carpetaBeat);
+    } catch (e) { console.error("carpeta de beat:", e); }
   }
 
   // Dispara el pedido del sitio ligado (lo ve el cliente en su panel con avance en vivo).
@@ -357,6 +369,16 @@ export async function DELETE(req: NextRequest) {
   const { data: proy } = await sb.from("proyectos").select("titulo, folio, venta_id, drive_folder_id, order_id").eq("id", id).single();
   if (!proy) return NextResponse.json({ error: "Proyecto no encontrado." }, { status: 404 });
 
+  // La carpeta de un beat ya publicado es la que entrega las compras: no se tira
+  // junto con el proyecto. (Sin la columna `beat_id` la consulta falla y se sigue.)
+  if (b.eliminarDrive && proy.drive_folder_id) {
+    const { data: ligado } = await sb.from("proyectos").select("beat_id").eq("id", id).maybeSingle();
+    if (ligado?.beat_id) {
+      return NextResponse.json({
+        error: "Esa carpeta de Drive entrega un beat de la tienda. Desmarca borrar la carpeta de Drive y vuelve a eliminar.",
+      }, { status: 409 });
+    }
+  }
   if (b.eliminarDrive && proy.drive_folder_id) {
     try { await papeleraCarpeta(proy.drive_folder_id as string); } catch { /* best-effort: no bloquea el borrado del proyecto */ }
   }

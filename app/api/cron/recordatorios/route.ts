@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { Resend } from "resend";
+import { activarBeatsConAudio } from "@/lib/beat-publicar-server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { pushAEmails } from "@/lib/push";
 import { recordatorioTareaEmail } from "@/lib/emails";
@@ -45,6 +47,12 @@ export async function GET(req: NextRequest) {
 
   const sb = supabaseAdmin();
   const ahora = new Date().toISOString();
+
+  // De paso (corre cada 5 min): los beats publicados antes de que BeatStars
+  // convirtiera el audio aparecen en la tienda en cuanto ya suenan.
+  try {
+    if (await activarBeatsConAudio(sb)) revalidateTag("catalog", { expire: 0 });
+  } catch (e) { console.error("beats sin audio:", e); }
 
   // `puesto_por` llegó después que la tabla. Si todavía no se corre el SQL, se
   // pide sin esa columna en vez de tronar: dejar a todo el equipo sin

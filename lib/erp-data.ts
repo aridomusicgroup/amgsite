@@ -846,7 +846,7 @@ export const ESTADO_PROY_BORDE: Record<string, string> = {
 export const TIPO_PROY_LABEL: Record<string, string> = {
   beat_personalizado: "Beat personalizado", bp_letra: "BP + Letra", grabacion: "Grabación",
   mezcla_master: "Mezcla / Master", mezcla_voces: "Mezcla de voces", exclusividad: "Exclusividad",
-  beat: "Beat", creacion_contenido: "Creación de contenido",
+  beat: "Beat para canal", creacion_contenido: "Creación de contenido",
   ep: "EP", album: "Álbum", diseno: "Diseño visual",
   contenido: "Contenido", distribucion: "Distribución", admin: "Administrativo",
 };

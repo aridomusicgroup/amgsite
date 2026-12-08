@@ -1,5 +1,7 @@
 import "server-only";
 import { buscarOCrearCarpeta, carpetaExiste } from "@/lib/drive-oauth";
+import { esBeatDeCanal } from "@/lib/beat-proyecto";
+import { crearCarpetaDeBeat } from "@/lib/beat-proyecto-drive";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
@@ -22,13 +24,15 @@ type SB = any;
 export async function carpetaDelProyecto(sb: SB, proyectoId: string): Promise<string | null> {
   const { data: proy } = await sb
     .from("proyectos")
-    .select("id, folio, titulo, contacto_id, drive_folder_id")
+    .select("id, folio, titulo, clase, tipo, contacto_id, drive_folder_id")
     .eq("id", proyectoId)
     .single();
   if (!proy) return null;
   if (proy.drive_folder_id && (await carpetaExiste(proy.drive_folder_id as string))) {
     return proy.drive_folder_id as string;
   }
+  // Un beat para canal no tiene cliente: su carpeta vive en "Beats ARIDO".
+  if (esBeatDeCanal(proy)) return crearCarpetaDeBeat(sb, proy);
   if (!proy.contacto_id) return null;
 
   const carpetaCliente = await carpetaDelCliente(sb, proy.contacto_id as string);

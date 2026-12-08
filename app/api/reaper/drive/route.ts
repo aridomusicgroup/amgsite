@@ -4,6 +4,8 @@ import { carpetaDelProyecto } from "@/lib/proyecto-carpeta";
 import { buscarOCrearCarpeta, tokenParaNavegador, diagnosticoDrive } from "@/lib/drive-oauth";
 import { alarmaDrive } from "@/lib/drive-alarma";
 import { esCadenaStems, sufijoCarpetaStems, type CadenaStems } from "@/lib/render-opciones";
+import { destinoDeBeat, esBeatDeCanal } from "@/lib/beat-proyecto";
+import { asegurarRuta } from "@/lib/beat-proyecto-drive";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -78,8 +80,27 @@ export async function POST(req: NextRequest) {
     carpeta = await buscarOCrearCarpeta(nombreBase, carpeta);
     if (!carpeta) return NextResponse.json({ error: "No se pudo crear la carpeta de la canción." }, { status: 502 });
   } else {
-    const { data: p } = await sb.from("proyectos").select("titulo").eq("id", proyectoId).single();
+    const { data: p } = await sb.from("proyectos").select("titulo, clase, tipo").eq("id", proyectoId).single();
     nombreBase = p ? String(p.titulo) : "Producción";
+
+    // Beat para canal: cada formato a su subcarpeta de la entrega.
+    if (p && esBeatDeCanal(p)) {
+      const cadena = esCadenaStems(b.cadena) ? b.cadena : null;
+      const d = destinoDeBeat({
+        tipo,
+        sufijoStems: tipo === "stems" ? sufijoCarpetaStems({ sinFx: b.sinFx === true, cadena }) : "",
+        silenciado: b.silenciado === true,
+      });
+      const folderId = await asegurarRuta(carpeta, d.base);
+      const porExtension: Record<string, string> = {};
+      for (const [ext, ruta] of Object.entries(d.porExtension ?? {})) {
+        const id = await asegurarRuta(carpeta, ruta);
+        if (!id) return NextResponse.json({ error: "No se pudo crear la carpeta de destino." }, { status: 502 });
+        porExtension[ext] = id;
+      }
+      if (!folderId) return NextResponse.json({ error: "No se pudo crear la carpeta de destino." }, { status: 502 });
+      return NextResponse.json({ folderId, porExtension, accessToken: cred.accessToken, expiresAt: cred.expiresAt });
+    }
   }
 
   // Los previos de músico van aparte: son los únicos que se comparten con un
