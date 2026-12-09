@@ -352,6 +352,14 @@ function FilaUsuario({ u, esYo, busy, abierta, onAbrir, onRol, onActivo, onInvit
   const total = esAdmin ? MODULES.length : cfg.base.length + cfg.optional.length;
   const activos = esAdmin ? MODULES.length : cfg.base.length + cfg.optional.filter((h) => extras.includes(h)).length;
 
+  /**
+   * Segunda línea bajo el nombre: el correo (cuando hay nombre) y, si es
+   * admin, que ve todo el panel. Va DENTRO del bloque que se trunca: antes
+   * "ve todo el panel" era un texto rígido al lado y en móvil dejaba al nombre
+   * sin ancho.
+   */
+  const secundaria = [u.nombre ? u.email : null, esAdmin ? "ve todo el panel" : null].filter(Boolean).join(" · ");
+
   /** Foto (o iniciales) + nombre, con el correo debajo cuando hay nombre. */
   const identidad = (
     <>
@@ -369,45 +377,53 @@ function FilaUsuario({ u, esYo, busy, abierta, onAbrir, onRol, onActivo, onInvit
           {esYo && <span className="text-white/30"> · tú</span>}
           {!u.activo && <span className="text-amber-300/70"> · inactivo</span>}
         </span>
-        {u.nombre && <span className="text-[10px] text-white/25 truncate block">{u.email}</span>}
+        {secundaria && <span className="text-[10px] text-white/25 truncate block">{secundaria}</span>}
       </span>
     </>
   );
 
   return (
     <div className="bg-white/[0.02] border border-white/8 rounded-lg overflow-hidden">
-      <div className="flex items-center gap-2 px-3 py-2">
-        <Radio size={14} className={u.activo ? "text-lgb-red" : "text-white/15"} />
-        {esAdmin ? (
-          <div className="flex items-center gap-1.5 min-w-0 flex-1">
-            <span className="w-[13px] shrink-0" />
-            {identidad}
-            <span className="text-[11px] text-white/30 shrink-0 ml-1" title="El rol de administrador incluye todo el panel">
-              ve todo el panel
-            </span>
-          </div>
-        ) : (
-          <button
-            onClick={onAbrir}
-            className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer group"
-            title="Ver y repartir sus accesos"
-          >
-            {abierta ? <ChevronDown size={13} className="text-white/40 shrink-0" /> : <ChevronRight size={13} className="text-white/25 shrink-0 group-hover:text-white/50" />}
-            {identidad}
-            <span className="text-[11px] text-white/30 shrink-0 ml-1">{activos}/{total}</span>
+      {/* Con wrap: la identidad pide ~11rem y los controles se pasan a una
+          segunda línea cuando ya no caben (móvil), en vez de apretar el nombre
+          hasta dejarlo en cero y montar el selector encima del avatar. */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1 basis-[11rem]">
+          <Radio size={14} className={`shrink-0 ${u.activo ? "text-lgb-red" : "text-white/15"}`} />
+          {esAdmin ? (
+            <div className="flex items-center gap-1.5 min-w-0 flex-1" title="El rol de administrador incluye todo el panel">
+              <span className="w-[13px] shrink-0" />
+              {identidad}
+            </div>
+          ) : (
+            <button
+              onClick={onAbrir}
+              className="flex items-center gap-1.5 min-w-0 flex-1 text-left cursor-pointer group"
+              title="Ver y repartir sus accesos"
+            >
+              {abierta ? <ChevronDown size={13} className="text-white/40 shrink-0" /> : <ChevronRight size={13} className="text-white/25 shrink-0 group-hover:text-white/50" />}
+              {identidad}
+              <span className="text-[11px] text-white/30 shrink-0 ml-1">{activos}/{total}</span>
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2 max-w-full">
+          <select value={u.role} onChange={(e) => onRol(e.target.value)} disabled={busy || esYo}
+            className="min-w-0 max-w-full bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-lgb-red disabled:opacity-50">
+            {ROLES.map((r) => <option key={r} value={r} className="bg-lgb-dark">{ROL_LABEL[r]}</option>)}
+          </select>
+          <button onClick={onActivo} disabled={busy || esYo} title={u.activo ? "Desactivar" : "Activar"}
+            className={`px-2.5 py-1 rounded-full text-xs transition-colors disabled:opacity-40 cursor-pointer ${u.activo ? "bg-lgb-red/15 text-lgb-red hover:bg-lgb-red/25" : "bg-white/5 text-white/50 hover:text-white"}`}>
+            {u.activo ? "Activo" : "Inactivo"}
           </button>
-        )}
-        <select value={u.role} onChange={(e) => onRol(e.target.value)} disabled={busy || esYo}
-          className="bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-lgb-red disabled:opacity-50">
-          {ROLES.map((r) => <option key={r} value={r} className="bg-lgb-dark">{ROL_LABEL[r]}</option>)}
-        </select>
-        <button onClick={onActivo} disabled={busy || esYo} title={u.activo ? "Desactivar" : "Activar"}
-          className={`px-2.5 py-1 rounded-full text-xs transition-colors disabled:opacity-40 cursor-pointer ${u.activo ? "bg-lgb-red/15 text-lgb-red hover:bg-lgb-red/25" : "bg-white/5 text-white/50 hover:text-white"}`}>
-          {u.activo ? "Activo" : "Inactivo"}
-        </button>
-        <button onClick={onInvitar} disabled={busy || esYo || !u.activo} title="Reenviar su acceso por correo" aria-label="Reenviar su acceso por correo"
-          className="text-white/25 hover:text-white disabled:opacity-20 cursor-pointer"><Mail size={15} /></button>
-        <button onClick={onEliminar} disabled={busy || esYo} className="text-white/25 hover:text-red-300 disabled:opacity-20 cursor-pointer"><X size={15} /></button>
+          {/* Juntos para que, si hay que partir la línea, no quede la X sola. */}
+          <div className="flex items-center gap-2">
+            <button onClick={onInvitar} disabled={busy || esYo || !u.activo} title="Reenviar su acceso por correo" aria-label="Reenviar su acceso por correo"
+              className="text-white/25 hover:text-white disabled:opacity-20 cursor-pointer"><Mail size={15} /></button>
+            <button onClick={onEliminar} disabled={busy || esYo} title="Quitar su acceso" aria-label="Quitar su acceso"
+              className="text-white/25 hover:text-red-300 disabled:opacity-20 cursor-pointer"><X size={15} /></button>
+          </div>
+        </div>
       </div>
 
       {abierta && !esAdmin && (
