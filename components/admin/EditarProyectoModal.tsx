@@ -32,6 +32,11 @@ export function EditarProyectoModal({ open, proyecto, equipo, ventas, isAdmin, o
     compas: proyecto.compas ?? "",
     plataforma: proyecto.plataforma ?? "", fecha_publicacion: proyecto.fecha_publicacion ?? "", link_post: proyecto.link_post ?? "",
   });
+  // Marca junto a un dato que escribió el cliente: si el equipo lo cambia, pasa a ser del estudio.
+  const delCliente = (campo: string) =>
+    proyecto.campos_cliente.includes(campo)
+      ? <span className="ml-1.5 text-[10px] font-medium text-blue-300" title="Lo puso el cliente desde su panel. Si lo cambias, pasa a ser del estudio.">del cliente</span>
+      : null;
   const [ventaInput, setVentaInput] = useState(ventas.find((v) => v.id === proyecto.venta_id)?.label ?? "");
   const onVenta = (val: string) => {
     setVentaInput(val);
@@ -100,15 +105,15 @@ export function EditarProyectoModal({ open, proyecto, equipo, ventas, isAdmin, o
           {llevaFicha(ef.clase, ef.tipo) && (
             <>
               <div>
-                <label className={lblS}>Tonalidad</label>
+                <label className={lblS}>Tonalidad{delCliente("tonalidad")}</label>
                 <input value={ef.tonalidad} onChange={(e) => setEf((p) => ({ ...p, tonalidad: e.target.value }))} maxLength={12} placeholder="Am" className={inp} />
               </div>
               <div>
-                <label className={lblS}>BPM</label>
+                <label className={lblS}>BPM{delCliente("bpm")}</label>
                 <input type="number" min={20} max={400} value={ef.bpm} onChange={(e) => setEf((p) => ({ ...p, bpm: e.target.value }))} placeholder="154" className={inp} />
               </div>
               <div>
-                <label className={lblS}>Compás</label>
+                <label className={lblS}>Compás{delCliente("compas")}</label>
                 <CompasSelect value={ef.compas} onChange={(v) => setEf((p) => ({ ...p, compas: v }))} className={inp} />
               </div>
             </>

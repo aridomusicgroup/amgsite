@@ -31,13 +31,17 @@ function tema(id: string, titulo: string, orden: number, ficha: Partial<Proyecto
   return {
     id, titulo, hecho: false, responsable: "Eliud Rocha", responsable_id: "e-eliud", orden,
     notas: null, fecha: null, link_post: null, metricas: null, visible_cliente: true, revision: 0,
-    es_cancion: true, tonalidad: null, bpm: null, compas: null, paso: null, entrega: null, subtareas, ...ficha,
+    es_cancion: true, tonalidad: null, bpm: null, compas: null, notas_cliente: null, campos_cliente: [],
+    paso: null, entrega: null, subtareas, ...ficha,
   };
 }
 
 const tareas = [
   tema("t-kh", "LA KHABALAH", 0, { tonalidad: "Em", bpm: 202, compas: "3/4" }),
-  tema("t-ef", "EFÍMERO", 1, { notas: "Referencia en el Drive" }, 0),
+  tema("t-ef", "EFÍMERO", 1, {
+    notas: "Referencia en el Drive", bpm: 123, campos_cliente: ["bpm"],
+    notas_cliente: "Quiero que arranque solo con el trombón y que el coro sea más abierto. Referencia: Gerardo Ortiz - Hasta Que Salga el Sol.",
+  }, 0),
   tema("t-pr", "PROFECÍA", 2, { fecha: "2026-09-20" }),
 ];
 

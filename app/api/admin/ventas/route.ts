@@ -4,6 +4,7 @@ import { getFullAdminEmail } from "@/lib/supabase/auth-server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { crearTareasDeProyecto, parseInstrumentos } from "@/lib/produccion-tareas";
 import { crearPedidoDeProyecto } from "@/lib/pedido-sync";
+import { avisarProyectoCreado } from "@/lib/proyecto-aviso";
 import { crearContratosDeRolas } from "@/lib/contrato-borrador-server";
 import { crearPagosMusicoPendientes } from "@/lib/musicos-sync";
 import { habilitarPortal as habilitarPortalDe } from "@/lib/musico-asignar";
@@ -325,6 +326,8 @@ export async function POST(req: NextRequest) {
 
         // Dispara el pedido del sitio ligado → el cliente ve el avance en su panel.
         try { await crearPedidoDeProyecto(sb, proy.id); } catch (e) { console.error("pedido-sync:", e); }
+        // Y se le avisa por correo que ya puede agregar sus detalles (nunca lanza).
+        await avisarProyectoCreado(sb, proy.id as string);
         // Un EP/álbum nace con un contrato en borrador por rola (nunca lanza).
         await crearContratosDeRolas(sb, proy.id as string, "venta");
       }

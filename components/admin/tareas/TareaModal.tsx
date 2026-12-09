@@ -39,6 +39,11 @@ export function TareaModal({ tarea, equipo, busy, contenido, recordatorio, miId,
   const [tonalidad, setTonalidad] = useState(tarea.tonalidad ?? "");
   const [bpm, setBpm] = useState(tarea.bpm != null ? String(tarea.bpm) : "");
   const [compas, setCompas] = useState(tarea.compas ?? "");
+  // Marca junto a la etiqueta de un dato que escribió el cliente: si el equipo lo cambia, pasa a ser del estudio.
+  const delCliente = (campo: string) =>
+    (tarea.campos_cliente ?? []).includes(campo)
+      ? <span className="ml-1.5 text-[10px] font-medium text-blue-300" title="Lo puso el cliente desde su panel. Si lo cambias, pasa a ser del estudio.">del cliente</span>
+      : null;
   const [nuevaSub, setNuevaSub] = useState("");
   const [nuevaSubResp, setNuevaSubResp] = useState("");
   const [saving, setSaving] = useState(false);
@@ -178,17 +183,24 @@ export function TareaModal({ tarea, equipo, busy, contenido, recordatorio, miId,
         {tarea.es_cancion && (
           <div className="grid grid-cols-3 gap-3 mb-4">
             <div>
-              <label className={lblS}>Tonalidad</label>
+              <label className={lblS}>Tonalidad{delCliente("tonalidad")}</label>
               <input value={tonalidad} onChange={(e) => setTonalidad(e.target.value)} placeholder="Am" maxLength={12} className={inp} />
             </div>
             <div>
-              <label className={lblS}>BPM</label>
+              <label className={lblS}>BPM{delCliente("bpm")}</label>
               <input type="number" min={20} max={400} value={bpm} onChange={(e) => setBpm(e.target.value)} placeholder="154" className={inp} />
             </div>
             <div>
-              <label className={lblS}>Compás</label>
+              <label className={lblS}>Compás{delCliente("compas")}</label>
               <CompasSelect value={compas} onChange={setCompas} className={inp} />
             </div>
+          </div>
+        )}
+        {/* Lo que el cliente escribió de esta canción en su panel (supabase-detalles-cliente.sql). */}
+        {tarea.es_cancion && tarea.notas_cliente && (
+          <div className="mb-4 rounded-lg border border-blue-400/20 bg-blue-400/[0.06] px-3 py-2.5">
+            <p className="text-[11px] font-medium text-blue-300 mb-1">Notas del cliente sobre esta canción</p>
+            <p className="text-sm text-white/80 whitespace-pre-line break-words">{tarea.notas_cliente}</p>
           </div>
         )}
 

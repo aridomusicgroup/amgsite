@@ -1153,3 +1153,45 @@ export function entregaRetenidaEmail(d: DatosSaldo & { conStems: boolean }): { s
     html: wrap(content, `Se desbloquea al liquidar ${pesoMx(d.saldo)}.`),
   };
 }
+
+/**
+ * "Ya creamos tu proyecto": sale en cuanto el proyecto nace en Producción.
+ *
+ * Le pide lo que el equipo necesita para arrancar (tonalidad, BPM, compás y sus
+ * comentarios; en un EP/álbum, eso por canción). Todo es opcional: el correo lo
+ * dice, para que nadie sienta que no puede entrar sin saberlo. Lo del tempo sí
+ * se explica — una vez que arrancamos, queda fijo en la sesión del estudio.
+ */
+export function proyectoCreadoEmail(d: {
+  customerName: string | null;
+  titulo: string;
+  esAlbum: boolean;
+  llevaMusica: boolean;
+  url: string;
+}): { subject: string; html: string } {
+  const pedidos = [
+    d.esAlbum ? "Los datos de <b style=\"color:#fff;\">cada canción</b>: tonalidad, BPM y compás, con sus propias notas" : null,
+    d.llevaMusica ? "La <b style=\"color:#fff;\">tonalidad, el BPM y el compás</b> de tu canción, si los sabes" : null,
+    d.esAlbum
+      ? "Comentarios generales del disco: el concepto, el sonido que buscas, artistas de referencia"
+      : "<b style=\"color:#fff;\">Comentarios y referencias</b>: el sonido que buscas, canciones parecidas, la letra",
+  ].filter(Boolean) as string[];
+
+  const lista = pedidos
+    .map((t) => `<li style="color:#bbb;font-size:14px;line-height:1.5;margin:0 0 6px;">${t}</li>`)
+    .join("");
+
+  const content = `
+    <tr><td>
+      <h1 style="color:#fff;font-size:24px;margin:0 0 6px;">Ya creamos tu proyecto 🎬</h1>
+      <p style="color:#999;font-size:14px;margin:0 0 14px;">${d.customerName ? `${escHtml(d.customerName)}, tu` : "Tu"} proyecto <b style="color:#fff;">${escHtml(d.titulo)}</b> ya está en nuestra sección de producción. Antes de arrancar, entra a tu cuenta y cuéntanos lo que ya sepas:</p>
+      <ul style="margin:0 0 14px;padding-left:20px;">${lista}</ul>
+      <a href="${d.url}" style="display:block;background:#c42f42;color:#fff;text-decoration:none;text-align:center;padding:14px;border-radius:30px;font-size:15px;font-weight:bold;">Agregar detalles de mi proyecto</a>
+      <p style="color:#888;font-size:13px;margin:14px 0 0;">Nada es obligatorio: lo que no sepas lo definimos contigo. Eso sí, lo ideal es llenarlo ahora — cuando arrancamos la producción, el tempo se queda fijo en nuestra sesión.</p>
+      <p style="color:#666;font-size:12px;margin:10px 0 0;">Si es tu primera vez, elige “Primera vez / olvidé mi contraseña” para crear tu contraseña con este mismo correo.</p>
+    </td></tr>`;
+  return {
+    subject: `🎬 Ya creamos tu proyecto “${d.titulo}” — agrega tus detalles`,
+    html: wrap(content, "Agrega la tonalidad, el BPM, el compás y tus comentarios para que arranquemos."),
+  };
+}

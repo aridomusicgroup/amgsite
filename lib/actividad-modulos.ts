@@ -134,6 +134,7 @@ export const DOT_ACTIVIDAD: Record<string, string> = {
   musico_previo_compartido: "bg-green-400",
   voz_cliente: "bg-blue-400",
   comentario_previo: "bg-amber-400",
+  cliente_detalles: "bg-blue-400",
   render_compartido: "bg-green-400",
   render_reintentado: "bg-amber-400",
   entrega_preparada: "bg-blue-400",

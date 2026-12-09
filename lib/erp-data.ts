@@ -31,6 +31,8 @@ async function conRespaldo(
 }
 
 const COLS_TAREA = "id, proyecto_id, titulo, hecho, responsable_id, notas, fecha, orden, link_post, visible_cliente, revision, es_cancion, tonalidad, bpm";
+/** Lo que el cliente escribe de cada canción (supabase-detalles-cliente.sql). */
+const COLS_TAREA_CLIENTE = "notas_cliente, campos_cliente";
 const COLS_SUB = "id, tarea_id, titulo, hecho, responsable_id, orden";
 const EN_VUELO_RENDER = ["pendiente", "renderizando", "subiendo"];
 const ACTIVOS_ENTREGA = ["cola", "produccion", "revision"];
@@ -877,6 +879,10 @@ export interface ProyectoTarea {
   bpm: number | null;
   /** "6/8". Con el BPM, el script lo pone en el .rpp mientras nadie lo haya guardado. */
   compas: string | null;
+  /** Lo que el cliente escribió de ESTA canción (supabase-detalles-cliente.sql). */
+  notas_cliente: string | null;
+  /** Cuáles de tonalidad/bpm/compas escribió el cliente (el resto, con valor, lo puso el estudio). */
+  campos_cliente: string[];
   /** "Aprobada" / "Subir a Drive": los dos pasos que mueven la entrega automática. */
   paso: PasoEntrega | null;
   /** Cómo va la entrega, en la tarea donde se pinta la píldora (ver adjuntarEntregas). */
@@ -904,6 +910,14 @@ export interface Proyecto {
   tonalidad: string | null; bpm: number | null;
   /** "6/8". Con el BPM, el script lo pone en el .rpp mientras nadie lo haya guardado. */
   compas: string | null;
+  /** Comentarios y referencias que escribió el cliente en su panel (supabase-detalles-cliente.sql). */
+  brief_cliente: string | null;
+  /** Cuáles de tonalidad/bpm/compas escribió el cliente (el resto, con valor, lo puso el estudio). */
+  campos_cliente: string[];
+  /** Lo último que tocó el cliente en sus detalles. */
+  detalles_cliente_at: string | null;
+  /** Cuándo se le mandó el correo de "ya creamos tu proyecto". */
+  detalles_avisado_at: string | null;
   /** El cliente aún no firma el acuerdo de SU producción: el anticipo entró, pero el trabajo no arranca. */
   acuerdo_pendiente: boolean;
   /** Carpeta de Drive donde el cliente sube sus archivos (null si aún no se crea o Drive no está configurado). */
@@ -936,7 +950,8 @@ export async function getProyectos(): Promise<Proyecto[]> {
   const [provRes, tareasRes, equipoRes, ventasRes, pagosRes, subtareasRes, postsRes, entregaRes, colaRes] = await Promise.all([
     sb.from("proyectos").select("*, contactos(nombre)").order("created_at", { ascending: false }).limit(1000),
     conRespaldo(
-      // `compas` es columna nueva (supabase-compas.sql).
+      // `compas` es columna nueva (supabase-compas.sql); las del cliente, de supabase-detalles-cliente.sql.
+      () => sb.from("proyecto_tareas").select(`${COLS_TAREA}, paso, compas, ${COLS_TAREA_CLIENTE}`).order("orden", { ascending: true }),
       () => sb.from("proyecto_tareas").select(`${COLS_TAREA}, paso, compas`).order("orden", { ascending: true }),
       () => sb.from("proyecto_tareas").select(`${COLS_TAREA}, paso`).order("orden", { ascending: true }),
       () => sb.from("proyecto_tareas").select(COLS_TAREA).order("orden", { ascending: true }),
@@ -1020,6 +1035,8 @@ export async function getProyectos(): Promise<Proyecto[]> {
       tonalidad: (t.tonalidad as string | null) ?? null,
       bpm: t.bpm == null ? null : Number(t.bpm),
       compas: (t.compas as string | null) ?? null,
+      notas_cliente: (t.notas_cliente as string | null) ?? null,
+      campos_cliente: Array.isArray(t.campos_cliente) ? (t.campos_cliente as string[]) : [],
       paso: pasoDe(t as { paso?: unknown; titulo?: string }),
       entrega: null,
       subtareas: subtareasPorTarea.get(t.id as string) ?? [],
@@ -1060,6 +1077,10 @@ export async function getProyectos(): Promise<Proyecto[]> {
       brief: p.brief as string | null, entregable_url: p.entregable_url as string | null, notas: p.notas as string | null,
       tonalidad: (p.tonalidad as string | null) ?? null, bpm: p.bpm == null ? null : Number(p.bpm),
       compas: (p.compas as string | null) ?? null,
+      brief_cliente: (p.brief_cliente as string | null) ?? null,
+      campos_cliente: Array.isArray(p.campos_cliente) ? (p.campos_cliente as string[]) : [],
+      detalles_cliente_at: (p.detalles_cliente_at as string | null) ?? null,
+      detalles_avisado_at: (p.detalles_avisado_at as string | null) ?? null,
       acuerdo_pendiente: !!p.acuerdo_pendiente,
       drive_folder_id: (p.drive_folder_id as string | null) ?? null,
       plataforma: (p.plataforma as string | null) ?? null,
@@ -1213,6 +1234,7 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
 
   const [tareasRes, equipoRes, ventaRes, contratosRes, cotizacionRes, renderJobsRes, renderInvRes, actividadRes, postsRes, referencia] = await Promise.all([
     conRespaldo(
+      () => sb.from("proyecto_tareas").select(`${COLS_TAREA}, paso, compas, ${COLS_TAREA_CLIENTE}`).eq("proyecto_id", id).order("orden", { ascending: true }),
       () => sb.from("proyecto_tareas").select(`${COLS_TAREA}, paso, compas`).eq("proyecto_id", id).order("orden", { ascending: true }),
       () => sb.from("proyecto_tareas").select(`${COLS_TAREA}, paso`).eq("proyecto_id", id).order("orden", { ascending: true }),
       () => sb.from("proyecto_tareas").select(COLS_TAREA).eq("proyecto_id", id).order("orden", { ascending: true }),
@@ -1301,6 +1323,8 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
       tonalidad: (t.tonalidad as string | null) ?? null,
       bpm: t.bpm == null ? null : Number(t.bpm),
       compas: (t.compas as string | null) ?? null,
+      notas_cliente: (t.notas_cliente as string | null) ?? null,
+      campos_cliente: Array.isArray(t.campos_cliente) ? (t.campos_cliente as string[]) : [],
       paso: pasoDe(t as { paso?: unknown; titulo?: string }),
       entrega: null,
       subtareas: subtareasPorTarea.get(t.id as string) ?? [],
@@ -1375,6 +1399,10 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
     brief: p.brief as string | null, entregable_url: p.entregable_url as string | null, notas: p.notas as string | null,
     tonalidad: (p.tonalidad as string | null) ?? null, bpm: p.bpm == null ? null : Number(p.bpm),
       compas: (p.compas as string | null) ?? null,
+      brief_cliente: (p.brief_cliente as string | null) ?? null,
+      campos_cliente: Array.isArray(p.campos_cliente) ? (p.campos_cliente as string[]) : [],
+      detalles_cliente_at: (p.detalles_cliente_at as string | null) ?? null,
+      detalles_avisado_at: (p.detalles_avisado_at as string | null) ?? null,
     acuerdo_pendiente: !!p.acuerdo_pendiente,
     drive_folder_id: (p.drive_folder_id as string | null) ?? null,
     plataforma: (p.plataforma as string | null) ?? null,

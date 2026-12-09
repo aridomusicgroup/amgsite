@@ -5,9 +5,12 @@ import { ArrowLeft, Clock, FolderDown, Lock } from "lucide-react";
 import { getCustomerEmail } from "@/lib/cuenta-auth";
 import { getPedidoDetalle, rendersDelPedido, rendersEnCursoDelPedido, entregaDelPedido, comentariosDelPedido } from "@/lib/cuenta-cliente";
 import { acuerdosPendientes } from "@/lib/acuerdos/server";
+import { detallesDelPedido } from "@/lib/detalles-cliente-server";
+import { TIPO_PROY_LABEL } from "@/lib/erp-data";
 import { PedidoProgreso, EntregaChip } from "@/components/cuenta/PedidoProgreso";
 import { SubirArchivos } from "@/components/cuenta/SubirArchivos";
 import { SubirVoces } from "@/components/cuenta/SubirVoces";
+import { DetallesProyecto } from "@/components/cuenta/DetallesProyecto";
 import { RendersPedido } from "@/components/cuenta/RendersPedido";
 import { SOCIALS } from "@/lib/site";
 import { WhatsappIcon } from "@/components/shared/BrandIcons";
@@ -40,11 +43,13 @@ export default async function PedidoPage({ params }: Props) {
   // Previos y entregables que el equipo marcó para compartirle, lo que se le está
   // preparando ahora mismo, y lo que ya comentó de sus previos (sin la tabla,
   // SQL sin correr, la caja no sale). Independientes entre sí: van juntos.
-  const [renders, enCurso, coment] = await Promise.all([
+  const [renders, enCurso, coment, detalles] = await Promise.all([
     rendersDelPedido(email, id),
     // Si la consulta falla, la página sale sin tarjetas; el sondeo las trae en cuanto responda.
     rendersEnCursoDelPedido(email, id).then((r) => r ?? []),
     comentariosDelPedido(email, id),
+    // Lo que sabemos de su proyecto y lo que él puede completar (null = no aplica).
+    detallesDelPedido(email, id),
   ]);
 
   const entregado = d.total > 0 && d.hechas >= d.total;
@@ -109,6 +114,15 @@ export default async function PedidoPage({ params }: Props) {
               <EntregaChip entregado={false} fechaEntrega={d.fechaEntrega} fechaEntregaReal={d.fechaEntregaReal} />
             </div>
           </div>
+        )}
+
+        {/* Lo primero que se le pide al cliente: completar los detalles de su proyecto. */}
+        {detalles && (
+          <DetallesProyecto
+            pedidoId={id}
+            vista={detalles}
+            tipoLabel={(detalles.tipo && TIPO_PROY_LABEL[detalles.tipo]) || d.concepto}
+          />
         )}
 
         {/* Ya está en Drive pero debe saldo: la buena noticia primero, y el

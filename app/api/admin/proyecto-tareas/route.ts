@@ -8,6 +8,7 @@ import type { EntregaLista } from "@/lib/entrega";
 import { efectosDeTareaCompletada } from "@/lib/tarea-completar";
 import { anclarCarpeta } from "@/lib/carpeta-reaper";
 import { limpiarCompas } from "@/lib/compas";
+import { camposTrasCambioDelEquipo } from "@/lib/detalles-cliente";
 import { preguntaTrasPalomear, pagoParaQuienPalomeo } from "@/lib/pago-grabacion";
 import type { PreguntaPago } from "@/lib/pago-grabacion-tipos";
 import { preguntaPrevioCliente } from "@/lib/previo-cliente";
@@ -125,6 +126,19 @@ export async function PATCH(req: NextRequest) {
   // Sólo un tema de EP/álbum lleva su propia tonalidad y BPM; en lo demás
   // viven en el proyecto (Editar proyecto).
   if (prev?.es_cancion) Object.assign(patch, ficha);
+  // Igual que en el proyecto: lo que el equipo cambie de una canción deja de ser "del
+  // cliente". Sin supabase-detalles-cliente.sql no hay columna y no se hace nada.
+  if (prev?.es_cancion && Object.keys(ficha).length) {
+    const { data: delCliente, error: errCliente } = await sb.from("proyecto_tareas").select("tonalidad, bpm, compas, campos_cliente").eq("id", id).maybeSingle();
+    if (!errCliente && delCliente) {
+      const campos = camposTrasCambioDelEquipo({
+        camposCliente: (delCliente.campos_cliente as string[] | null) ?? [],
+        actual: { tonalidad: delCliente.tonalidad ?? null, bpm: delCliente.bpm == null ? null : Number(delCliente.bpm), compas: delCliente.compas ?? null },
+        patch: ficha,
+      });
+      if (campos) patch.campos_cliente = campos;
+    }
+  }
   if (Object.keys(patch).length === 0) {
     return NextResponse.json({ error: "Tonalidad y BPM sólo se guardan en los temas de un EP o álbum." }, { status: 400 });
   }

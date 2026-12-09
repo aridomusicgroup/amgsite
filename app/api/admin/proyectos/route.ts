@@ -15,6 +15,8 @@ import { esBeatDeCanal } from "@/lib/beat-proyecto";
 import { normalizarMedio } from "@/lib/medios-pago";
 import { pagoAlRegistrar } from "@/lib/fidelidad";
 import { limpiarCompas } from "@/lib/compas";
+import { camposTrasCambioDelEquipo } from "@/lib/detalles-cliente";
+import { avisarProyectoCreado } from "@/lib/proyecto-aviso";
 
 export const dynamic = "force-dynamic";
 
@@ -178,6 +180,8 @@ export async function POST(req: NextRequest) {
   // Dispara el pedido del sitio ligado (lo ve el cliente en su panel con avance en vivo).
   if (clase === "produccion" && proy?.id) {
     try { await crearPedidoDeProyecto(sb, proy.id); } catch (e) { console.error("pedido-sync:", e); }
+    // Y se le avisa por correo que ya puede agregar sus detalles (nunca lanza).
+    await avisarProyectoCreado(sb, proy.id, { actor: email });
   }
 
   // Bitácora: proyecto creado (con responsables involucrados)
@@ -286,6 +290,17 @@ export async function PATCH(req: NextRequest) {
 
   const sb = supabaseAdmin();
   const { data: prev } = await sb.from("proyectos").select("titulo, estado, responsables").eq("id", id).single();
+  // Si el equipo cambia un valor que había puesto el cliente, pasa a ser del estudio
+  // y el cliente ya no lo puede pisar. Sin supabase-detalles-cliente.sql no hay nada que hacer.
+  const { data: delCliente, error: errCliente } = await sb.from("proyectos").select("tonalidad, bpm, compas, campos_cliente").eq("id", id).maybeSingle();
+  if (!errCliente && delCliente) {
+    const campos = camposTrasCambioDelEquipo({
+      camposCliente: (delCliente.campos_cliente as string[] | null) ?? [],
+      actual: { tonalidad: delCliente.tonalidad ?? null, bpm: delCliente.bpm == null ? null : Number(delCliente.bpm), compas: delCliente.compas ?? null },
+      patch,
+    });
+    if (campos) patch.campos_cliente = campos;
+  }
   const renombrado = Boolean(patch.titulo && String(patch.titulo).trim() !== String(prev?.titulo ?? "").trim());
   // Antes de guardar el título nuevo: anclar su carpeta de REAPER al nombre de
   // siempre, para que el script del estudio no la pierda (ver carpeta-reaper.ts).

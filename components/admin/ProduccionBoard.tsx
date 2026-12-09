@@ -21,6 +21,7 @@ import { ConfirmCascadeDialog } from "@/components/admin/ui/ConfirmCascadeDialog
 import { CompasSelect } from "@/components/admin/CompasSelect";
 import { fechaLarga, soloHora, paraInput, sugerenciaInicial, estaVencido, type MiRecordatorio } from "@/lib/recordatorios";
 import { estaAtrasado } from "@/lib/vencimientos";
+import { tipoLlevaMusica } from "@/lib/detalles-cliente";
 import { useDestacar } from "@/lib/useDestacar";
 import { diag } from "@/lib/diag";
 import { atenderRespuesta } from "@/lib/entrega-cliente";
@@ -64,7 +65,7 @@ export const esContenidoPub = (tipo: string | null) => tipo === "creacion_conten
  * tempo, y capturarlo aquí de nuevo solo daría pie a que no coincidan.
  */
 export const llevaFicha = (clase: string | null, tipo: string | null) =>
-  clase === "produccion" && !["ep", "album", "creacion_contenido", "contenido", "diseno", "mezcla_voces"].includes(String(tipo ?? ""));
+  clase === "produccion" && tipoLlevaMusica(tipo); // misma regla que ve el cliente en /cuenta
 export const PLATAFORMAS = ["Instagram", "TikTok", "YouTube", "Facebook", "Spotify", "Otro"];
 
 // Se mudaron a ./tareas/estilos; se re-exportan para no tocar a quien ya los importaba de aquí.

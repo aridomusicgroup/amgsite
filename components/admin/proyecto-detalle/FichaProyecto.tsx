@@ -2,12 +2,19 @@
 import type { ReactNode } from "react";
 import { ExternalLink, Pencil } from "lucide-react";
 import { PRIORIDAD_LABEL, TIPO_PROY_LABEL, type ProyectoDetalle } from "@/lib/erp-data";
-import { EDAD_ALERTA, EDAD_AVISO, PRIOR_DOT, edadDe, esContenidoPub, llevaFicha } from "@/components/admin/ProduccionBoard";
+import { EDAD_ALERTA, EDAD_AVISO, PRIOR_DOT, edadDe, esContenido, esContenidoPub, llevaFicha } from "@/components/admin/ProduccionBoard";
+import { AvisoDetallesCliente } from "@/components/admin/proyecto-detalle/AvisoDetallesCliente";
 
 const fecha = (s: string | null) =>
   s ? new Date(s + "T12:00:00").toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" }) : null;
 
 const esUrl = (s: string) => /^https?:\/\//i.test(s.trim());
+
+const fechaHora = (iso: string) =>
+  new Date(iso).toLocaleString("es-MX", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Mexico_City" });
+
+/** Marca "lo puso el cliente" junto a un dato que escribió él en su panel. */
+const DelCliente = () => <span className="ml-1.5 text-[10px] font-medium text-blue-300" title="Lo escribió el cliente desde su panel">del cliente</span>;
 
 /** Un dato de la ficha: etiqueta chica arriba, valor abajo. `ancho` ocupa las dos columnas. */
 function Dato({ label, ancho, children }: { label: string; ancho?: boolean; children: ReactNode }) {
@@ -98,9 +105,9 @@ export function FichaProyecto({ proyecto: p, ventaLabel, isAdmin, onEditar }: {
 
         {conMusica && (
           <div className="sm:col-span-2 grid grid-cols-3 gap-x-6">
-            <Dato label="Tonalidad">{p.tonalidad || <Vacio />}</Dato>
-            <Dato label="BPM">{p.bpm != null ? p.bpm : <Vacio />}</Dato>
-            <Dato label="Compás">{p.compas || <Vacio />}</Dato>
+            <Dato label="Tonalidad">{p.tonalidad ? <>{p.tonalidad}{p.campos_cliente.includes("tonalidad") && <DelCliente />}</> : <Vacio />}</Dato>
+            <Dato label="BPM">{p.bpm != null ? <>{p.bpm}{p.campos_cliente.includes("bpm") && <DelCliente />}</> : <Vacio />}</Dato>
+            <Dato label="Compás">{p.compas ? <>{p.compas}{p.campos_cliente.includes("compas") && <DelCliente />}</> : <Vacio />}</Dato>
           </div>
         )}
         {esEpAlbum && (
@@ -140,6 +147,24 @@ export function FichaProyecto({ proyecto: p, ventaLabel, isAdmin, onEditar }: {
         </Dato>
 
         {p.notas && <Dato label="Notas" ancho>{p.notas}</Dato>}
+
+        {p.clase === "produccion" && !esContenido(p.tipo) && !["entregado", "cerrado", "cancelado"].includes(p.estado) && (
+          <div className="sm:col-span-2">
+            <AvisoDetallesCliente proyectoId={p.id} avisadoAt={p.detalles_avisado_at} />
+          </div>
+        )}
+
+        {/* Lo que el cliente escribe en /cuenta (la tonalidad, el BPM y el compás de arriba, si los llenó él). */}
+        {p.clase === "produccion" && (p.brief_cliente || p.detalles_cliente_at) && (
+          <Dato label="Comentarios del cliente" ancho>
+            {p.brief_cliente
+              ? <span className="whitespace-pre-line">{p.brief_cliente}</span>
+              : <Vacio texto="Sin comentarios generales" />}
+            {p.detalles_cliente_at && (
+              <span className="block text-[11px] text-white/35 mt-1">Última actualización del cliente: {fechaHora(p.detalles_cliente_at)}</span>
+            )}
+          </Dato>
+        )}
       </div>
     </div>
   );
