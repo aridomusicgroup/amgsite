@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { anclarCarpeta } from "@/lib/carpeta-reaper";
 import { saldoDeVenta } from "@/lib/cobranza";
@@ -16,8 +17,13 @@ import { rendersEnCursoParaCliente, esSueltoRetenible, CADUCA_HORAS, type FilaRe
  * Correos que son la MISMA cuenta de cliente: el correo dado + su principal (si
  * es un alias) + todos los alias de ese principal. Los liga el admin en Clientes
  * (tabla `cliente_alias`). Así dos correos ven los mismos pedidos y contratos.
+ *
+ * Memoizada POR PETICIÓN (`cache` de React): una sola página del cliente la
+ * pide varias veces con el mismo correo (acuerdos, pedido, proyecto…) y los
+ * alias no cambian a media petición. Fuera de un render, `cache` no recuerda
+ * nada y se comporta como la función de siempre.
  */
-export async function emailsDeCliente(email: string): Promise<string[]> {
+export const emailsDeCliente = cache(async (email: string): Promise<string[]> => {
   const clean = email.trim().toLowerCase();
   if (!clean) return [];
   const sb = supabaseAdmin();
@@ -32,7 +38,7 @@ export async function emailsDeCliente(email: string): Promise<string[]> {
   } catch {
     return [clean];
   }
-}
+});
 
 /** Un correo puede acceder si él (o un correo ligado) tiene ≥1 compra, contrato o curso vigente. */
 export async function clienteElegible(email: string): Promise<boolean> {
@@ -207,8 +213,13 @@ export interface ProyectoDePedido {
  * alias suyo) — la misma verificación de dueño que `getPedidoDetalle`, pero
  * sin cargar tareas/avance (lo necesita la subida de archivos, que no pinta
  * el pipeline). Devuelve null si el pedido no es suyo o no tiene proyecto.
+ *
+ * Memoizada POR PETICIÓN (`cache` de React): la página del pedido la necesita
+ * para la entrega, los renders, los comentarios y los detalles; sin esto cada
+ * uno repetía la misma búsqueda (pedido → correos → proyecto). Sólo guarda
+ * identidad (ids, folio, título, tipo), nada que cambie dentro de una petición.
  */
-export async function proyectoDelPedido(email: string, orderId: string): Promise<ProyectoDePedido | null> {
+export const proyectoDelPedido = cache(async (email: string, orderId: string): Promise<ProyectoDePedido | null> => {
   const clean = email.trim().toLowerCase();
   const sb = supabaseAdmin();
   try {
@@ -242,7 +253,7 @@ export async function proyectoDelPedido(email: string, orderId: string): Promise
   } catch {
     return null;
   }
-}
+});
 
 /**
  * Detalle de un pedido del cliente con el avance FINO de tareas visibles del

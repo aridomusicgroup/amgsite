@@ -6,6 +6,7 @@ import { getCustomerEmail } from "@/lib/cuenta-auth";
 import { getPedidoDetalle, rendersDelPedido, rendersEnCursoDelPedido, entregaDelPedido, comentariosDelPedido } from "@/lib/cuenta-cliente";
 import { acuerdosPendientes } from "@/lib/acuerdos/server";
 import { detallesDelPedido } from "@/lib/detalles-cliente-server";
+import { cargarPedido } from "@/lib/pedido-carga";
 import { TIPO_PROY_LABEL } from "@/lib/erp-data";
 import { PedidoProgreso, EntregaChip } from "@/components/cuenta/PedidoProgreso";
 import { SubirArchivos } from "@/components/cuenta/SubirArchivos";
@@ -30,27 +31,27 @@ export default async function PedidoPage({ params }: Props) {
   const email = await getCustomerEmail();
   if (!email) redirect("/cuenta/login");
 
-  // El pedido es enlazable directo, así que la puerta del acuerdo también se
-  // revisa aquí: si no, bastaba con guardar el link para saltársela.
-  if ((await acuerdosPendientes(email)).length > 0) redirect("/cuenta");
-
-  const d = await getPedidoDetalle(email, id);
-  if (!d) redirect("/cuenta");
-
-  // Primero la entrega: si ya liquidó y algo seguía retenido, aquí se libera, y
-  // así los archivos aparecen abajo en esta misma visita.
-  const ent = await entregaDelPedido(email, id);
-  // Previos y entregables que el equipo marcó para compartirle, lo que se le está
-  // preparando ahora mismo, y lo que ya comentó de sus previos (sin la tabla,
-  // SQL sin correr, la caja no sale). Independientes entre sí: van juntos.
-  const [renders, enCurso, coment, detalles] = await Promise.all([
-    rendersDelPedido(email, id),
-    // Si la consulta falla, la página sale sin tarjetas; el sondeo las trae en cuanto responda.
-    rendersEnCursoDelPedido(email, id).then((r) => r ?? []),
-    comentariosDelPedido(email, id),
+  // El orden de lectura vive en `cargarPedido` (y su prueba): el pedido es
+  // enlazable directo, así que la puerta del acuerdo se revisa aquí también —si
+  // no, bastaba con guardar el link para saltársela— y, si ya liquidó, la entrega
+  // libera lo retenido ANTES de leer los archivos, para que aparezcan en esta
+  // misma visita. No reordenar sin leer su encabezado.
+  const carga = await cargarPedido({
+    acuerdosPendientes: () => acuerdosPendientes(email),
+    detalle: () => getPedidoDetalle(email, id),
+    // Lo que ya comentó de sus previos (sin la tabla, SQL sin correr, la caja no sale).
+    comentarios: () => comentariosDelPedido(email, id),
     // Lo que sabemos de su proyecto y lo que él puede completar (null = no aplica).
-    detallesDelPedido(email, id),
-  ]);
+    detallesProyecto: () => detallesDelPedido(email, id),
+    entrega: () => entregaDelPedido(email, id),
+    // Previos y entregables que el equipo marcó para compartirle…
+    renders: () => rendersDelPedido(email, id),
+    // …y lo que se le está preparando ahora mismo. Si la consulta falla, la
+    // página sale sin tarjetas; el sondeo las trae en cuanto responda.
+    enCurso: () => rendersEnCursoDelPedido(email, id).then((r) => r ?? []),
+  });
+  if (carga.sinAcceso) redirect("/cuenta");
+  const { detalle: d, entrega: ent, renders, enCurso, comentarios: coment, detallesProyecto: detalles } = carga;
 
   const entregado = d.total > 0 && d.hechas >= d.total;
   // Solo enlaces http(s) (evita esquemas peligrosos como javascript:). Y sólo
