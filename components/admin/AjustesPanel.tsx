@@ -132,9 +132,11 @@ export function AjustesPanel({ fontSize, theme, moduleOrder, modules, isAdmin, u
   return (
     <div className="max-w-2xl">
       {/* Sin pestañas si sólo hay una: a quien no es admin le estorbaría una
-          tira con un solo botón. */}
+          tira con un solo botón. Con wrap y no con scroll horizontal: con letra
+          "Muy grande" (o en 320px) no caben las tres en una línea, y una tira que
+          se desplaza deja "Producción" cortada y con una barra de scroll roja. */}
       {visibles.length > 1 && (
-        <div className="flex gap-1.5 mb-4 overflow-x-auto pb-1">
+        <div className="flex flex-wrap gap-1.5 mb-4">
           {visibles.map((x) => {
             const Icono = x.icono;
             return (

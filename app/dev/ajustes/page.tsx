@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { AjustesHarness } from "@/components/dev/AjustesHarness";
 
@@ -6,5 +7,10 @@ export const dynamic = "force-dynamic";
 
 export default function Page() {
   if (process.env.NODE_ENV === "production") notFound();
-  return <AjustesHarness />;
+  // El banco lee ?fs= (tamaño de letra) con useSearchParams: pide su Suspense.
+  return (
+    <Suspense fallback={null}>
+      <AjustesHarness />
+    </Suspense>
+  );
 }

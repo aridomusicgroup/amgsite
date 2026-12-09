@@ -110,19 +110,23 @@ export function PerfilSection({ email, nombre: nombreInicial, fotoUrl }: {
 
         <div className="flex-1 min-w-[200px]">
           <label className="block text-xs text-white/50 mb-1">Tu nombre</label>
-          <div className="flex gap-2">
+          {/* Con wrap y un mínimo en rem para el campo: un <input> no baja de su
+              ancho natural, que crece con el tamaño de letra. Con "Muy grande" en
+              móvil Guardar se salía de la tarjeta. Así, si no caben juntos, Guardar
+              baja a su propia línea en vez de salirse. */}
+          <div className="flex flex-wrap gap-2">
             <input
               value={nombre}
               maxLength={60}
               onChange={(e) => setNombre(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") guardarNombre(); }}
               placeholder="Como quieres que te vean"
-              className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:ring-1 focus:ring-lgb-red"
+              className="flex-1 min-w-[9rem] bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:ring-1 focus:ring-lgb-red"
             />
             <button
               onClick={guardarNombre}
               disabled={guardando || nombre === (nombreInicial ?? "")}
-              className="flex items-center gap-1.5 bg-lgb-red text-white px-3 rounded-lg text-sm hover:bg-red-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+              className="flex items-center justify-center gap-1.5 bg-lgb-red text-white px-3 py-2 rounded-lg text-sm hover:bg-red-700 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
             >
               {guardando ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />} Guardar
             </button>
@@ -141,7 +145,8 @@ export function PerfilSection({ email, nombre: nombreInicial, fotoUrl }: {
       {/* Correo — solo lectura */}
       <div>
         <label className="block text-xs text-white/50 mb-1">Tu correo</label>
-        <div className="bg-white/[0.02] border border-white/8 rounded-lg px-3 py-2 text-sm text-white/40">{email}</div>
+        {/* break-all: un correo no tiene espacios donde partirse y uno largo se saldría de la tarjeta. */}
+        <div className="bg-white/[0.02] border border-white/8 rounded-lg px-3 py-2 text-sm text-white/40 break-all">{email}</div>
         <p className="text-white/25 text-[11px] mt-1.5">
           Es con el que entras al panel. Solo un administrador puede cambiarlo.
         </p>
