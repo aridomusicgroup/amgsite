@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Package, Wallet, Users, Music2, Receipt, DownloadCloud,
   Megaphone, ClipboardList, BarChart3, TrendingUp, Settings, FileText, History,
-  GraduationCap, Terminal, Circle, type LucideIcon,
+  GraduationCap, Terminal, Tags, Circle, type LucideIcon,
 } from "lucide-react";
 
 /**
@@ -25,6 +25,7 @@ const ICONOS: Record<string, LucideIcon> = {
   "/admin/ventas": Receipt,
   "/admin/beats": Music2,
   "/admin/cursos": GraduationCap,
+  "/admin/servicios": Tags,
   "/admin/finanzas": Wallet,
   "/admin/clientes": Users,
   "/admin/importar": DownloadCloud,
@@ -34,3 +35,10 @@ const ICONOS: Record<string, LucideIcon> = {
 
 /** Un módulo nuevo sin icono no rompe el menú: sale con un punto. */
 export const moduleIcon = (href: string): LucideIcon => ICONOS[href] ?? Circle;
+
+/**
+ * Nombre con el que `nav-iconos.css` reconoce el icono de cada sección para
+ * animarlo (`data-ico`): "/admin/dev-logs" → "dev-logs"; la portada → "inicio".
+ * Una sección nueva sin animación propia simplemente no se mueve.
+ */
+export const moduleIcoKey = (href: string): string => href.replace(/^\/admin\/?/, "") || "inicio";

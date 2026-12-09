@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Animación por icono del menú del panel (ver nav-icon-anim.ts). */
+@import "../components/admin/nav-iconos.css";
 
 /* ── Dark mode via class ── */
 @custom-variant dark (&:where(.dark, .dark *));

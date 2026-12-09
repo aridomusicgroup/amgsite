@@ -1,0 +1,316 @@
+/* ── Iconos del menú del panel: cada uno se mueve según lo que hace ───────────
+   Los enciende `animIcono` (nav-icon-anim.ts) poniéndole `data-ico-play` al
+   link durante ~1 s: con el cursor al entrar en el renglón, con el dedo al
+   tocarlo (en celular no existe "hover") y con el teclado al enfocarlo.
+   Es JS y no :hover a propósito: en pantalla táctil :hover se queda pegado
+   después del toque y la animación no volvería a dispararse.
+
+   Cada icono lleva `data-ico="<sección>"` (ver moduleIcoKey) y aquí se anima por
+   PIEZAS: los hijos del <svg> de lucide son sus trazos, en el orden en que
+   están declarados en el icono (nth-child). Si se actualiza lucide y cambia el
+   orden de los trazos de un icono, lo peor que pasa es que se mueva otra pieza.
+
+   Sólo transform, opacity y el trazo: nada que mueva el layout. Todas las
+   animaciones terminan en el estado de reposo, así que al soltar el atributo no
+   hay salto. Con "reducir movimiento" no se anima nada. */
+
+svg[data-ico] {
+  /* Los trazos se salen un par de px al saltar (la tapa del paquete, el
+     birrete): sin esto el propio <svg> los recorta. */
+  overflow: visible;
+  --ico-pop: cubic-bezier(0.34, 1.56, 0.64, 1);   /* con rebote */
+  --ico-suave: cubic-bezier(0.16, 1, 0.3, 1);     /* frena al llegar */
+  --ico-vaiven: cubic-bezier(0.45, 0, 0.55, 1);   /* parejo, de ida y vuelta */
+}
+/* Que scale/rotate de cada trazo partan de SU centro, no del lienzo. */
+svg[data-ico] * { transform-box: fill-box; transform-origin: center; }
+
+@media (prefers-reduced-motion: no-preference) {
+
+  /* ── Piezas que se repiten ── */
+  @keyframes ico-pop {        /* aparece con rebote */
+    0%   { transform: scale(0.55); opacity: 0.35; }
+    55%  { transform: scale(1.14); opacity: 1; }
+    100% { transform: scale(1);    opacity: 1; }
+  }
+  @keyframes ico-llega {      /* igual, pero nace invisible */
+    0%   { transform: scale(0.3); opacity: 0; }
+    60%  { transform: scale(1.2); opacity: 1; }
+    100% { transform: scale(1);   opacity: 1; }
+  }
+  @keyframes ico-escribe {    /* un renglón que se va escribiendo, de izquierda a derecha */
+    from { transform: scaleX(0); opacity: 0.2; }
+    to   { transform: scaleX(1); opacity: 1; }
+  }
+  @keyframes ico-levanta {    /* sube un instante y vuelve */
+    0%, 100% { transform: translateY(0); }
+    40%      { transform: translateY(-1.8px); }
+  }
+
+  /* ── Inicio · Dashboard: los cuatro paneles se acomodan en espiral ── */
+  [data-ico-play] > svg[data-ico="inicio"] > * { animation: ico-pop 520ms var(--ico-pop) backwards; }
+  [data-ico-play] > svg[data-ico="inicio"] > :nth-child(2) { animation-delay: 70ms; }
+  [data-ico-play] > svg[data-ico="inicio"] > :nth-child(3) { animation-delay: 140ms; }
+  [data-ico-play] > svg[data-ico="inicio"] > :nth-child(4) { animation-delay: 210ms; }
+
+  /* ── Pedidos · caja: llega de un salto y la tapa se despega ── */
+  @keyframes ico-salto {
+    0%, 100% { transform: translateY(0) rotate(0); }
+    35%      { transform: translateY(-3.5px) rotate(-7deg); }
+    65%      { transform: translateY(0.5px) rotate(4deg); }
+  }
+  [data-ico-play] > svg[data-ico="pedidos"] { animation: ico-salto 620ms var(--ico-suave) backwards; }
+  [data-ico-play] > svg[data-ico="pedidos"] > :is(:nth-child(3), :nth-child(4)) {
+    animation: ico-levanta 620ms var(--ico-suave) 90ms backwards;
+  }
+
+  /* ── Cotizaciones · documento: sus renglones se escriben solos ── */
+  [data-ico-play] > svg[data-ico="cotizaciones"] > :nth-child(n+3) {
+    transform-origin: 0% 50%;
+    animation: ico-escribe 460ms var(--ico-suave) backwards;
+  }
+  [data-ico-play] > svg[data-ico="cotizaciones"] > :nth-child(4) { animation-delay: 120ms; }
+  [data-ico-play] > svg[data-ico="cotizaciones"] > :nth-child(5) { animation-delay: 240ms; }
+
+  /* ── Producción · lista de pendientes: la pinza baja y se palomea renglón por renglón ── */
+  @keyframes ico-pinza {
+    0%, 100% { transform: translateY(0); }
+    35%      { transform: translateY(-1.6px); }
+    70%      { transform: translateY(0.6px); }
+  }
+  [data-ico-play] > svg[data-ico="produccion"] > :nth-child(1) { animation: ico-pinza 520ms var(--ico-suave) backwards; }
+  [data-ico-play] > svg[data-ico="produccion"] > :nth-child(5) { animation: ico-pop 420ms var(--ico-pop) 60ms backwards; }
+  [data-ico-play] > svg[data-ico="produccion"] > :nth-child(3) {
+    transform-origin: 0% 50%;
+    animation: ico-escribe 380ms var(--ico-suave) 150ms backwards;
+  }
+  [data-ico-play] > svg[data-ico="produccion"] > :nth-child(6) { animation: ico-pop 420ms var(--ico-pop) 260ms backwards; }
+  [data-ico-play] > svg[data-ico="produccion"] > :nth-child(4) {
+    transform-origin: 0% 50%;
+    animation: ico-escribe 380ms var(--ico-suave) 350ms backwards;
+  }
+
+  /* ── Clientes · personas: la cabeza asoma y la otra persona sale de atrás ── */
+  @keyframes ico-asoma {
+    0%   { transform: translateY(3px); opacity: 0.3; }
+    60%  { transform: translateY(-1.5px); opacity: 1; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes ico-sale-atras {
+    from { transform: translateX(-4px); opacity: 0; }
+    to   { transform: translateX(0); opacity: 1; }
+  }
+  [data-ico-play] > svg[data-ico="clientes"] > :nth-child(4) { animation: ico-asoma 560ms var(--ico-pop) backwards; }
+  [data-ico-play] > svg[data-ico="clientes"] > :is(:nth-child(2), :nth-child(3)) {
+    animation: ico-sale-atras 520ms var(--ico-suave) 120ms backwards;
+  }
+
+  /* ── Actividad · historial: la flecha rebobina y las manecillas corren ── */
+  @keyframes ico-rebobina { to { transform: rotate(-360deg); } }
+  @keyframes ico-gira     { to { transform: rotate(360deg); } }
+  [data-ico-play] > svg[data-ico="actividad"] > :is(:nth-child(1), :nth-child(2), :nth-child(3)) {
+    /* Girar alrededor del centro del lienzo (12,12), no de cada trazo. */
+    transform-box: view-box;
+    transform-origin: 50% 50%;
+  }
+  [data-ico-play] > svg[data-ico="actividad"] > :is(:nth-child(1), :nth-child(2)) { animation: ico-rebobina 800ms var(--ico-vaiven); }
+  [data-ico-play] > svg[data-ico="actividad"] > :nth-child(3) { animation: ico-gira 800ms var(--ico-vaiven); }
+
+  /* ── Rendimiento · gráfica de barras: crecen de izquierda a derecha ── */
+  @keyframes ico-crece {
+    from { transform: scaleY(0.1); }
+    to   { transform: scaleY(1); }
+  }
+  [data-ico-play] > svg[data-ico="rendimiento"] > :is(:nth-child(2), :nth-child(3), :nth-child(4)) {
+    transform-origin: 50% 100%;
+    animation: ico-crece 560ms var(--ico-pop) backwards;
+  }
+  [data-ico-play] > svg[data-ico="rendimiento"] > :nth-child(3) { animation-delay: 90ms; }
+  [data-ico-play] > svg[data-ico="rendimiento"] > :nth-child(2) { animation-delay: 180ms; }
+
+  /* ── Ventas · ticket con $: la moneda da la vuelta y el ticket brinca ── */
+  @keyframes ico-moneda {     /* una vuelta completa de moneda: 1 → 0 → -1 → 0 → 1 */
+    0%, 100% { transform: scaleX(1); }
+    25%, 75% { transform: scaleX(0.05); }
+    50%      { transform: scaleX(-1); }
+  }
+  [data-ico-play] > svg[data-ico="ventas"] > :is(:nth-child(1), :nth-child(2)) { animation: ico-moneda 650ms var(--ico-vaiven) backwards; }
+  [data-ico-play] > svg[data-ico="ventas"] > :nth-child(3) { animation: ico-levanta 650ms var(--ico-suave) backwards; }
+
+  /* ── Finanzas · cartera: se menea y la solapa se abre un poco ── */
+  @keyframes ico-menea {
+    0%, 100% { transform: rotate(0); }
+    25%      { transform: rotate(-9deg); }
+    55%      { transform: rotate(7deg); }
+    80%      { transform: rotate(-3deg); }
+  }
+  [data-ico-play] > svg[data-ico="finanzas"] { animation: ico-menea 600ms var(--ico-suave) backwards; }
+  [data-ico-play] > svg[data-ico="finanzas"] > :nth-child(1) { animation: ico-levanta 600ms var(--ico-suave) 80ms backwards; }
+
+  /* ── Analítica · tendencia: la línea se traza hacia arriba y la punta llega al final ── */
+  @keyframes ico-traza {
+    from { stroke-dasharray: 30; stroke-dashoffset: -30; }
+    to   { stroke-dasharray: 30; stroke-dashoffset: 0; }
+  }
+  [data-ico-play] > svg[data-ico="analitica"] > :nth-child(2) { animation: ico-traza 650ms var(--ico-vaiven) backwards; }
+  [data-ico-play] > svg[data-ico="analitica"] > :nth-child(1) {
+    transform-origin: 100% 0%;
+    animation: ico-llega 380ms var(--ico-pop) 420ms backwards;
+  }
+
+  /* ── Cursos · birrete: se lanza al aire y la borla se columpia ── */
+  @keyframes ico-birrete {
+    0%, 100% { transform: translateY(0) rotate(0); }
+    35%      { transform: translateY(-3px) rotate(-9deg); }
+    70%      { transform: translateY(0.6px) rotate(3deg); }
+  }
+  @keyframes ico-borla {
+    0%, 100% { transform: rotate(0); }
+    25%      { transform: rotate(16deg); }
+    50%      { transform: rotate(-12deg); }
+    75%      { transform: rotate(5deg); }
+  }
+  [data-ico-play] > svg[data-ico="cursos"] > :nth-child(1) { animation: ico-birrete 700ms var(--ico-suave) backwards; }
+  [data-ico-play] > svg[data-ico="cursos"] > :nth-child(2) {
+    transform-origin: 50% 0%;
+    animation: ico-borla 800ms var(--ico-vaiven) backwards;
+  }
+
+  /* ── Marketing · megáfono: grita, con retroceso ── */
+  @keyframes ico-grita {
+    0%, 100% { transform: rotate(0) scale(1); }
+    30%      { transform: rotate(-12deg) scale(1.16); }
+    55%      { transform: rotate(6deg) scale(1.06); }
+    78%      { transform: rotate(-3deg) scale(1.02); }
+  }
+  @keyframes ico-voz {
+    0%, 100% { transform: scaleX(1); }
+    30%      { transform: scaleX(1.1); }
+  }
+  [data-ico-play] > svg[data-ico="marketing"] { animation: ico-grita 650ms var(--ico-suave) backwards; }
+  [data-ico-play] > svg[data-ico="marketing"] > :nth-child(1) {
+    transform-origin: 0% 50%;
+    animation: ico-voz 650ms var(--ico-suave) backwards;
+  }
+
+  /* ── Beats · nota: rebota al ritmo, con la cabeza aplastándose y la bandera ondeando ── */
+  @keyframes ico-rebota {
+    0%, 100% { transform: translateY(0); }
+    25%      { transform: translateY(-3px); }
+    50%      { transform: translateY(0); }
+    70%      { transform: translateY(-1.5px); }
+    85%      { transform: translateY(0); }
+  }
+  @keyframes ico-aplasta {
+    0%, 100% { transform: scale(1, 1); }
+    25%      { transform: scale(0.92, 1.1); }
+    50%      { transform: scale(1.15, 0.85); }
+    70%      { transform: scale(0.96, 1.05); }
+  }
+  @keyframes ico-ondea {
+    0%, 100% { transform: rotate(0); }
+    30%      { transform: rotate(6deg); }
+    60%      { transform: rotate(-4deg); }
+  }
+  [data-ico-play] > svg[data-ico="beats"] { animation: ico-rebota 700ms var(--ico-suave) backwards; }
+  [data-ico-play] > svg[data-ico="beats"] > :nth-child(1) { animation: ico-aplasta 700ms var(--ico-suave) backwards; }
+  [data-ico-play] > svg[data-ico="beats"] > :nth-child(2) {
+    transform-origin: 0% 100%;
+    animation: ico-ondea 700ms var(--ico-vaiven) backwards;
+  }
+
+  /* ── Servicios · etiquetas de precio: la de adelante se columpia colgada de su
+        perforación, la de atrás se asoma y el punto hace pop ── */
+  @keyframes ico-cuelga {
+    0%, 100% { transform: rotate(0); }
+    25%      { transform: rotate(-14deg); }
+    55%      { transform: rotate(9deg); }
+    80%      { transform: rotate(-3deg); }
+  }
+  @keyframes ico-atras {
+    0%, 100% { transform: translate(0, 0); }
+    40%      { transform: translate(-1.6px, 1.6px); }
+  }
+  [data-ico-play] > svg[data-ico="servicios"] > :nth-child(1) {
+    /* Girar sobre la perforación (10.5, 6.5 del lienzo de 24), no sobre el centro de la etiqueta. */
+    transform-box: view-box;
+    transform-origin: 43.75% 27.08%;
+    animation: ico-cuelga 700ms var(--ico-suave) backwards;
+  }
+  [data-ico-play] > svg[data-ico="servicios"] > :nth-child(2) { animation: ico-atras 700ms var(--ico-suave) 60ms backwards; }
+  [data-ico-play] > svg[data-ico="servicios"] > :nth-child(3) { animation: ico-pop 460ms var(--ico-pop) 180ms backwards; }
+
+  /* ── REAPER · terminal: el prompt avanza y el cursor parpadea ── */
+  @keyframes ico-empuja {
+    0%, 100% { transform: translateX(0); }
+    40%      { transform: translateX(2.2px); }
+  }
+  @keyframes ico-parpadea {   /* con step-end: encendido/apagado de golpe, como un cursor */
+    0%   { opacity: 1; }
+    20%  { opacity: 0; }
+    40%  { opacity: 1; }
+    60%  { opacity: 0; }
+    80%, 100% { opacity: 1; }
+  }
+  [data-ico-play] > svg[data-ico="dev-logs"] > :nth-child(2) { animation: ico-empuja 600ms var(--ico-suave) backwards; }
+  [data-ico-play] > svg[data-ico="dev-logs"] > :nth-child(1) { animation: ico-parpadea 800ms step-end backwards; }
+
+  /* ── Ajustes · engrane: da media vuelta (180° = 3 dientes, queda igual) ── */
+  @keyframes ico-engrana { to { transform: rotate(180deg); } }
+  [data-ico-play] > svg[data-ico="ajustes"] > :nth-child(1) {
+    transform-box: view-box;
+    transform-origin: 50% 50%;
+    animation: ico-engrana 800ms var(--ico-vaiven);
+  }
+  [data-ico-play] > svg[data-ico="ajustes"] > :nth-child(2) { animation: ico-pop 560ms var(--ico-pop) backwards; }
+
+  /* ── Importar · nube: la flecha cae dentro y la nube respira ── */
+  @keyframes ico-cae {
+    0%   { transform: translateY(-5px); opacity: 0; }
+    55%  { transform: translateY(1.8px); opacity: 1; }
+    78%  { transform: translateY(-0.6px); opacity: 1; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes ico-respira {
+    0%, 100% { transform: scale(1); }
+    45%      { transform: scale(1.06); }
+  }
+  [data-ico-play] > svg[data-ico="importar"] > :is(:nth-child(1), :nth-child(2)) { animation: ico-cae 640ms var(--ico-suave) backwards; }
+  [data-ico-play] > svg[data-ico="importar"] > :nth-child(3) { animation: ico-respira 640ms var(--ico-suave) backwards; }
+
+  /* ── Chatbot · robot: parpadea, mueve la antena y ladea la cabeza ── */
+  @keyframes ico-ojos {
+    0%, 100% { transform: scaleY(1); }
+    20%      { transform: scaleY(0.1); }
+    40%      { transform: scaleY(1); }
+    60%      { transform: scaleY(0.1); }
+    80%      { transform: scaleY(1); }
+  }
+  @keyframes ico-antena {
+    0%, 100% { transform: rotate(0); }
+    25%      { transform: rotate(14deg); }
+    50%      { transform: rotate(-10deg); }
+    75%      { transform: rotate(5deg); }
+  }
+  @keyframes ico-ladea {
+    0%, 100% { transform: rotate(0); }
+    30%      { transform: rotate(-7deg); }
+    60%      { transform: rotate(4deg); }
+  }
+  [data-ico-play] > svg[data-ico="chatbot"] { animation: ico-ladea 700ms var(--ico-suave) backwards; }
+  [data-ico-play] > svg[data-ico="chatbot"] > :nth-child(1) {
+    transform-origin: 100% 100%;
+    animation: ico-antena 700ms var(--ico-suave) backwards;
+  }
+  [data-ico-play] > svg[data-ico="chatbot"] > :is(:nth-child(5), :nth-child(6)) {
+    animation: ico-ojos 700ms var(--ico-vaiven) 100ms backwards;
+  }
+
+  /* ── Salir · la flecha sale por la puerta ── */
+  @keyframes ico-sale {
+    0%, 100% { transform: translateX(0); }
+    40%      { transform: translateX(3.5px); }
+    70%      { transform: translateX(-0.5px); }
+  }
+  [data-ico-play] > svg[data-ico="salir"] > :is(:nth-child(1), :nth-child(2)) { animation: ico-sale 600ms var(--ico-suave) backwards; }
+}

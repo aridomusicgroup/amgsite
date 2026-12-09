@@ -5,7 +5,8 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { LogOut, Bot, ExternalLink, ChevronRight } from "lucide-react";
 import { MODULES, GRUPOS, GRUPO_LABEL, type Grupo } from "@/lib/modules";
-import { moduleIcon } from "./module-icons";
+import { moduleIcon, moduleIcoKey } from "./module-icons";
+import { animIcono } from "./nav-icon-anim";
 import { createAuthClient } from "@/lib/supabase/auth-client";
 import { useRealtimeRefresh } from "@/lib/useRealtimeRefresh";
 import { VersionWatcher } from "./VersionWatcher";
@@ -34,7 +35,9 @@ const RT_TABLAS = [
 
 /** Los links salen de MODULES (única lista) + su icono. Antes había aquí una
  *  copia a mano de los 16 hrefs y labels que había que mantener en paralelo. */
-const allLinks = MODULES.map((m) => ({ href: m.href, label: m.label, grupo: m.grupo, icon: moduleIcon(m.href) }));
+const allLinks = MODULES.map((m) => ({
+  href: m.href, label: m.label, grupo: m.grupo, icon: moduleIcon(m.href), ico: moduleIcoKey(m.href),
+}));
 
 /** Debajo de esto, encabezados sobre grupos de una o dos secciones estorban más
  *  de lo que ayudan: quien tiene 3 secciones no necesita índice. */
@@ -167,11 +170,12 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
       <Link
         key={l.href}
         href={l.href}
+        {...animIcono}
         className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
           isActive(l.href) ? "bg-lgb-red text-white" : "text-white/50 hover:text-white hover:bg-white/5"
         }`}
       >
-        <Icon size={17} />
+        <Icon size={17} data-ico={l.ico} />
         {l.label}
         {l.href === "/admin/produccion" && hayNovedades && (
           <span className="ml-auto w-2 h-2 rounded-full bg-lgb-red" title="Hay novedades" />
@@ -274,9 +278,10 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
             href={CHATBOT_URL}
             target="_blank"
             rel="noopener noreferrer"
+            {...animIcono}
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-white/50 hover:text-white hover:bg-white/5 transition-colors"
           >
-            <Bot size={17} />
+            <Bot size={17} data-ico="chatbot" />
             Chatbot
             <ExternalLink size={12} className="ml-auto opacity-40" />
           </a>
@@ -301,9 +306,10 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
           </Link>
           <button
             onClick={logout}
+            {...animIcono}
             className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-white/50 hover:text-white hover:bg-white/5 transition-colors w-full cursor-pointer"
           >
-            <LogOut size={16} />
+            <LogOut size={16} data-ico="salir" />
             Cerrar sesión
           </button>
         </div>
@@ -323,11 +329,12 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
             <Link
               key={l.href}
               href={l.href}
+              {...animIcono}
               className={`relative flex flex-col items-center gap-1 px-3.5 py-1.5 rounded-xl text-[11px] shrink-0 ${
                 active ? "text-lgb-red bg-lgb-red/10" : "text-white/45"
               }`}
             >
-              <Icon size={23} />
+              <Icon size={23} data-ico={l.ico} />
               {l.label}
               {l.href === "/admin/produccion" && hayNovedades && (
                 <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-lgb-red" />
@@ -342,16 +349,18 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
           href={CHATBOT_URL}
           target="_blank"
           rel="noopener noreferrer"
+          {...animIcono}
           className="flex flex-col items-center gap-1 px-3.5 py-1.5 rounded-xl text-[11px] text-white/45 shrink-0"
         >
-          <Bot size={23} />
+          <Bot size={23} data-ico="chatbot" />
           Chatbot
         </a>
         <button
           onClick={logout}
+          {...animIcono}
           className="flex flex-col items-center gap-1 px-3.5 py-1.5 rounded-xl text-white/45 cursor-pointer shrink-0"
         >
-          <LogOut size={23} />
+          <LogOut size={23} data-ico="salir" />
           <span className="text-[11px]">Salir</span>
         </button>
       </nav>
