@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
@@ -34,6 +34,10 @@ import { handleCursoPago } from "@/lib/curso-venta";
  * Env vars necesarias (cada pieza se activa al existir su llave):
  *  STRIPE_WEBHOOK_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY
  */
+
+// Con `after`, la ruta sigue viva tras responder: sin esto los PDFs y correos
+// del pedido quedarían sujetos al tope por defecto de la plataforma.
+export const maxDuration = 60;
 
 export async function POST(req: NextRequest) {
   const secretKey = process.env.STRIPE_SECRET_KEY;
@@ -298,7 +302,52 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // ── 2) Correos vía Resend ───────────────────────────────────
+  // ── 2) Correos vía Resend, DESPUÉS de responder ─────────────
+  // Armar los PDFs y mandar 2–4 correos tarda segundos; Stripe espera la
+  // respuesta y, si tarda, reintenta el webhook (y el cliente recibiría los
+  // correos repetidos: la base aguanta el reintento por sus upserts, los
+  // correos no). Lo ya guardado arriba basta para contestar 200 de inmediato;
+  // `after` deja correr esto hasta el `maxDuration` de la ruta.
+  after(() =>
+    enviarCorreosPedido({
+      session, items, email, name, phone, meta, lang, type, total, currency, note, summary, orderId,
+    }).catch((e) => console.error("Correos del pedido failed:", e)),
+  );
+
+  return NextResponse.json({ received: true });
+}
+
+type ItemPedido = {
+  description: string;
+  amount: number;
+  quantity: number;
+  beat_id: string | null;
+  license_id: string | null;
+};
+
+interface CorreosPedido {
+  session: Stripe.Checkout.Session;
+  items: ItemPedido[];
+  email: string;
+  name: string | null;
+  phone: string | null;
+  meta: Stripe.Metadata;
+  lang: "es" | "en";
+  type: "beat" | "servicio";
+  total: number;
+  currency: string;
+  note: string | null;
+  summary: string | null;
+  orderId: string | null;
+}
+
+/**
+ * Correo de confirmación al cliente (con descargas y certificados de licencia),
+ * aviso interno y, si el pedido trae una exclusiva, el contrato en PDF para
+ * ambos. Best-effort: cada fallo se registra y no tumba lo demás.
+ */
+async function enviarCorreosPedido(c: CorreosPedido): Promise<void> {
+  const { session, items, email, name, phone, meta, lang, type, total, currency, note, summary, orderId } = c;
   const resendKey = process.env.RESEND_API_KEY;
   if (resendKey && email) {
     try {
@@ -480,8 +529,6 @@ export async function POST(req: NextRequest) {
       console.error("Resend send failed:", e);
     }
   }
-
-  return NextResponse.json({ received: true });
 }
 
 /**
