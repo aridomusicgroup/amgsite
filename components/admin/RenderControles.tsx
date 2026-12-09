@@ -1,9 +1,11 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Music4, Package, Layers, Loader2, Music2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { RenderOpciones } from "./RenderOpciones";
+import { PreguntaEntrega } from "./entrega/PreguntaEntrega";
+import { abrirEntrega } from "@/lib/entrega-cliente";
 import type { Renderizable, TipoRender, RenderJob, OpcionesRender, MusicoLite } from "@/lib/render-jobs";
 import { MINUTOS_RENDER, minutosEsperados } from "@/lib/render-en-curso";
 
@@ -26,6 +28,26 @@ export const MINUTOS: Record<TipoRender, number> = MINUTOS_RENDER;
 
 export const TIPO_TXT: Record<string, string> = { previo: "Previo", entregables: "Entregables", stems: "Stems", musico: "Previo músico", cuantizar: "Cuadrar a la rejilla" };
 
+/**
+ * El título de la entrega si `p` ya sólo espera subir a Drive ("Aprobada" hecha);
+ * null si no. La regla vive en el servidor (`unidadLista`), la misma que abre el
+ * cuadro de entrega al palomear "Aprobada" en Producción.
+ *
+ * Si no se puede revisar (red, permiso) también devuelve null: la pregunta es una
+ * ayuda y nunca debe estorbar al botón de siempre, que sigue funcionando.
+ */
+async function tituloSiYaEstaLista(p: Renderizable): Promise<string | null> {
+  try {
+    const qs = new URLSearchParams({ proyectoId: p.proyectoId });
+    if (p.tareaId) qs.set("tareaId", p.tareaId);
+    const r = await fetch(`/api/admin/entrega/lista?${qs}`, { cache: "no-store" });
+    const d = await r.json().catch(() => ({}));
+    return r.ok && d.lista ? String(d.titulo ?? p.titulo) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Encola un render desde el cuadro de opciones y dice cómo quedó. */
 export function useEncolarRender() {
   const router = useRouter();
@@ -33,6 +55,12 @@ export function useEncolarRender() {
   // Qué cuadro de opciones está abierto. Se abre al picarle a un botón y ahí se
   // elige el .rpp base, el rango y (en stems) las pistas.
   const [abierto, setAbierto] = useState<{ p: Renderizable; tipo: TipoRender; avisar: boolean } | null>(null);
+  // "Entregables" de algo que ya sólo espera subir a Drive: antes de abrir el cuadro
+  // suelto se pregunta si se prepara la entrega completa. `revisando` pinta el aviso
+  // mientras el servidor contesta; el ref evita un segundo clic en ese lapso.
+  const [revisando, setRevisando] = useState(false);
+  const revisandoRef = useRef(false);
+  const [ofrecida, setOfrecida] = useState<{ p: Renderizable; titulo: string } | null>(null);
 
   const enviar = async (p: Renderizable, tipo: TipoRender, opciones: OpcionesRender) => {
     setEnviando(true);
@@ -65,21 +93,64 @@ export function useEncolarRender() {
     }
   };
 
-  /** `avisar`: abrir con "mandárselo al cliente" ya marcado (lo pide quien ya decidió mandarlo). */
-  const abrir = (p: Renderizable, tipo: TipoRender, avisar = false) => setAbierto({ p, tipo, avisar });
+  const abrirSuelto = (p: Renderizable, tipo: TipoRender, avisar = false) => setAbierto({ p, tipo, avisar });
 
-  const cuadro = (musicos: MusicoLite[]) =>
-    abierto && (
-      <RenderOpciones
-        p={abierto.p}
-        tipo={abierto.tipo}
-        musicos={musicos}
-        enviando={enviando}
-        avisarInicial={abierto.avisar}
-        onCerrar={() => !enviando && setAbierto(null)}
-        onConfirmar={(op) => enviar(abierto.p, abierto.tipo, op)}
-      />
-    );
+  /**
+   * `avisar`: abrir con "mandárselo al cliente" ya marcado (lo pide quien ya decidió mandarlo).
+   *
+   * "Entregables" revisa antes si la unidad ya sólo espera subir a Drive; si es así
+   * pregunta si se prepara la entrega completa (entregables → stems → aviso), igual
+   * que Producción al palomear "Aprobada". Quien pide `avisar` ya decidió qué quiere.
+   */
+  const abrir = async (p: Renderizable, tipo: TipoRender, avisar = false) => {
+    if (tipo !== "entregables" || avisar) return abrirSuelto(p, tipo, avisar);
+    if (revisandoRef.current) return;
+    revisandoRef.current = true;
+    setRevisando(true);
+    try {
+      const titulo = await tituloSiYaEstaLista(p);
+      if (titulo) setOfrecida({ p, titulo });
+      else abrirSuelto(p, tipo, avisar);
+    } finally {
+      revisandoRef.current = false;
+      setRevisando(false);
+    }
+  };
+
+  const cuadro = (musicos: MusicoLite[]) => (
+    <>
+      {revisando && (
+        <p role="status" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[110] flex items-center gap-2 rounded-full bg-lgb-dark border border-white/10 px-3 py-1.5 text-xs text-white/60">
+          <Loader2 size={12} className="animate-spin" aria-hidden /> Revisando si ya está lista para entregar…
+        </p>
+      )}
+      {ofrecida && (
+        <PreguntaEntrega
+          titulo={ofrecida.titulo}
+          onCerrar={() => setOfrecida(null)}
+          onCompleta={() => {
+            abrirEntrega({ proyectoId: ofrecida.p.proyectoId, tareaId: ofrecida.p.tareaId, titulo: ofrecida.titulo });
+            setOfrecida(null);
+          }}
+          onSoloEntregables={() => {
+            abrirSuelto(ofrecida.p, "entregables");
+            setOfrecida(null);
+          }}
+        />
+      )}
+      {abierto && (
+        <RenderOpciones
+          p={abierto.p}
+          tipo={abierto.tipo}
+          musicos={musicos}
+          enviando={enviando}
+          avisarInicial={abierto.avisar}
+          onCerrar={() => !enviando && setAbierto(null)}
+          onConfirmar={(op) => enviar(abierto.p, abierto.tipo, op)}
+        />
+      )}
+    </>
+  );
 
   return { abrir, cuadro };
 }

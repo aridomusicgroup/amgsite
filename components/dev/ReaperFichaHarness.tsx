@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ReaperFicha } from "@/components/admin/reaper/ReaperFicha";
+import { EntregaLanzador } from "@/components/admin/entrega/EntregaLanzador";
 import type { FichaReaper } from "@/lib/reaper-ficha";
 import type { RenderJob, MusicoLite } from "@/lib/render-jobs";
 
@@ -73,6 +74,17 @@ if (typeof window !== "undefined" && !(window as unknown as { __bancoReaper?: bo
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (url.includes("/api/admin/edicion")) return json(EDICION);
     if (url.includes("/api/admin/musicos-de-venta")) return json({ musicos: [] });
+    // "¿Ya sólo falta subir a Drive?": con `?lista=1` en la URL del banco contesta que sí.
+    if (url.includes("/api/admin/entrega/lista")) {
+      return json({ lista: new URLSearchParams(window.location.search).get("lista") === "1", titulo: FICHA.item.titulo });
+    }
+    // El cuadro de entrega (paso a paso) que abre "Sí, preparar la entrega".
+    if (url.includes("/api/admin/entrega")) {
+      return json({
+        p: FICHA.item, titulo: FICHA.item.titulo, saldo: { total: 4500, cobrado: 4500, saldo: 0 }, sinPagos: false,
+        ventaSinPagos: null, previews: { lista: "<p style='font-family:sans-serif'>Correo de ejemplo</p>", retenidaConPago: null, retenidaSinPago: null },
+      });
+    }
     if (url.includes("/api/admin/")) return json({ ok: true });
     return real(input, init);
   };
@@ -92,6 +104,8 @@ export function ReaperFichaHarness() {
       <div className="max-w-5xl">
         <ReaperFicha ficha={FICHA} musicos={CATALOGO} miId={null} />
       </div>
+      {/* En el panel real vive en el menú; aquí se monta para ver la entrega completa. */}
+      <EntregaLanzador />
     </div>
   );
 }
