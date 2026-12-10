@@ -2,6 +2,9 @@
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { getIgAccount, getIgAccountReach, getIgMedia, getMediaInsights, type IgMedia } from "@/lib/meta";
 import { filasDeMiniaturas, miniaturaDe } from "@/lib/analitica-miniaturas";
+import { leerHistorial, type AnaliticaSnapshot } from "@/lib/analitica-historial";
+
+export type { AnaliticaSnapshot };
 
 /** A cuántas publicaciones se les piden métricas: es una llamada a Meta por cada una. */
 const POSTS_CON_METRICAS = 50;
@@ -17,7 +20,6 @@ export interface AnaliticaPost {
   likes: number; comentarios: number; guardados: number; compartidos: number;
   alcance: number; reproducciones: number; interacciones: number;
 }
-export interface AnaliticaSnapshot { fecha: string; seguidores: number | null; alcance: number | null }
 export interface AnaliticaData {
   cuenta: SocialCuenta;
   seguidores: number | null;
@@ -40,16 +42,10 @@ export async function getAnalitica(): Promise<AnaliticaData | null> {
   if (cuentaRes.error || !cuentaRes.data?.length) return null;
   const cuenta = cuentaRes.data[0] as SocialCuenta;
 
-  const [snapRes, postRes] = await Promise.all([
-    sb.from("social_snapshots").select("fecha, seguidores, alcance").eq("cuenta_id", cuenta.id).order("fecha", { ascending: true }).limit(90),
+  const [snapshots, postRes] = await Promise.all([
+    leerHistorial(sb, cuenta.id),
     sb.from("social_posts").select("*").eq("cuenta_id", cuenta.id).order("publicado_at", { ascending: false }).limit(100),
   ]);
-
-  const snapshots: AnaliticaSnapshot[] = (snapRes.data ?? []).map((s) => ({
-    fecha: s.fecha as string,
-    seguidores: (s.seguidores as number | null) ?? null,
-    alcance: (s.alcance as number | null) ?? null,
-  }));
 
   const posts: AnaliticaPost[] = (postRes.data ?? []).map((p) => {
     const likes = Number(p.likes) || 0, comentarios = Number(p.comentarios) || 0;
