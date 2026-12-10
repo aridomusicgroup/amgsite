@@ -55,13 +55,23 @@ export interface IgMedia {
   like_count?: number; comments_count?: number;
 }
 
-export async function getIgMedia(igId: string, token: string, limit = 50): Promise<IgMedia[]> {
-  const r = await graphGet<{ data?: IgMedia[] }>(
-    `${igId}/media`,
-    { fields: "id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp,like_count,comments_count", limit },
-    token,
-  );
-  return r.data ?? [];
+const MEDIA_CAMPOS = "id,caption,media_type,media_product_type,permalink,thumbnail_url,media_url,timestamp,like_count,comments_count";
+const MEDIA_POR_PAGINA = 50;
+
+interface MediaPagina { data?: IgMedia[]; paging?: { cursors?: { after?: string }; next?: string } }
+
+/** Publicaciones de la cuenta, de la más nueva a la más vieja, hasta `max`. */
+export async function getIgMedia(igId: string, token: string, max = 50): Promise<IgMedia[]> {
+  let media: IgMedia[] = [];
+  let after: string | undefined;
+  do {
+    const params: GraphParams = { fields: MEDIA_CAMPOS, limit: Math.min(MEDIA_POR_PAGINA, max - media.length) };
+    if (after) params.after = after;
+    const r = await graphGet<MediaPagina>(`${igId}/media`, params, token);
+    media = [...media, ...(r.data ?? [])];
+    after = r.paging?.next ? r.paging.cursors?.after : undefined;
+  } while (after && media.length < max);
+  return media;
 }
 
 export interface MediaInsights { reach?: number; saved?: number; shares?: number; views?: number }

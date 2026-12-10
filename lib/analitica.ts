@@ -1,6 +1,12 @@
 // Analítica social (Instagram/Facebook): lectura para el dashboard + sincronización desde Meta.
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { getIgAccount, getIgAccountReach, getIgMedia, getMediaInsights } from "@/lib/meta";
+import { getIgAccount, getIgAccountReach, getIgMedia, getMediaInsights, type IgMedia } from "@/lib/meta";
+import { filasDeMiniaturas, miniaturaDe } from "@/lib/analitica-miniaturas";
+
+/** A cuántas publicaciones se les piden métricas: es una llamada a Meta por cada una. */
+const POSTS_CON_METRICAS = 50;
+/** A cuántas se les renueva la miniatura (el panel muestra hasta 300 en Orígenes). */
+const POSTS_CON_MINIATURA = 300;
 
 export interface SocialCuenta {
   id: string; plataforma: string; nombre: string; external_id: string; page_id: string | null;
@@ -79,6 +85,18 @@ export async function getAnalitica(): Promise<AnaliticaData | null> {
 
 export interface SyncResult { ok: boolean; cuenta?: string; posts?: number; seguidores?: number | null; error?: string }
 
+/** A las publicaciones viejas sólo se les cambia la miniatura; sus métricas se quedan igual. */
+async function renovarMiniaturas(cuentaId: string, media: IgMedia[]): Promise<void> {
+  if (!media.length) return;
+  const sb = supabaseAdmin();
+  const guardadas = await sb.from("social_posts").select("media_id").eq("cuenta_id", cuentaId);
+  if (guardadas.error) throw new Error(guardadas.error.message);
+  const filas = filasDeMiniaturas(cuentaId, media, new Set(guardadas.data.map((p) => p.media_id as string)));
+  if (!filas.length) return;
+  const { error } = await sb.from("social_posts").upsert(filas, { onConflict: "cuenta_id,media_id" });
+  if (error) throw new Error(error.message);
+}
+
 /** Trae de Meta el snapshot de cuenta + métricas por publicación y las guarda. */
 export async function syncAnalitica(): Promise<SyncResult[]> {
   const token = process.env.META_SYSTEM_TOKEN;
@@ -103,13 +121,14 @@ export async function syncAnalitica(): Promise<SyncResult[]> {
         { onConflict: "cuenta_id,fecha" },
       );
 
-      const media = await getIgMedia(cuenta.external_id, token, 50);
-      const insights = await Promise.all(media.map((m) => getMediaInsights(m, token)));
-      const rows = media.map((m, i) => ({
+      const media = await getIgMedia(cuenta.external_id, token, POSTS_CON_MINIATURA);
+      const recientes = media.slice(0, POSTS_CON_METRICAS);
+      const insights = await Promise.all(recientes.map((m) => getMediaInsights(m, token)));
+      const rows = recientes.map((m, i) => ({
         cuenta_id: cuenta.id, media_id: m.id,
         tipo: m.media_product_type ?? m.media_type ?? null,
         permalink: m.permalink ?? null, caption: m.caption ?? null,
-        thumbnail_url: m.thumbnail_url ?? m.media_url ?? null,
+        thumbnail_url: miniaturaDe(m),
         publicado_at: m.timestamp ?? null,
         likes: m.like_count ?? 0, comentarios: m.comments_count ?? 0,
         guardados: insights[i].saved ?? 0, compartidos: insights[i].shares ?? 0,
@@ -117,6 +136,7 @@ export async function syncAnalitica(): Promise<SyncResult[]> {
         actualizado_at: new Date().toISOString(),
       }));
       if (rows.length) await sb.from("social_posts").upsert(rows, { onConflict: "cuenta_id,media_id" });
+      await renovarMiniaturas(cuenta.id, media.slice(POSTS_CON_METRICAS));
 
       results.push({ ok: true, cuenta: cuenta.nombre, posts: rows.length, seguidores: acc.followers_count ?? null });
     } catch (e) {
