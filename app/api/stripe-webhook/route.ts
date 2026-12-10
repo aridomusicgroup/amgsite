@@ -623,16 +623,20 @@ async function handleSaldoVenta(stripe: Stripe, session: Stripe.Checkout.Session
 
     const saldoDespues = Math.max(0, saldoAntes - monto);
     const peso = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
-    await pushAEmails(sb, [...new Set([...adminEmails(), ...crmEmails()])], {
-      titulo: saldoDespues <= 0.5 ? "💵 Saldo liquidado" : "💵 Abono al saldo",
-      cuerpo: `${venta?.folio ?? "Una venta"} · ${peso(monto)} por Stripe${saldoDespues > 0.5 ? ` · falta ${peso(saldoDespues)}` : " — queda en cero"}`,
-      url: "/admin/ventas",
-    });
+    // El pago ya quedó escrito: avisos y entregas salen DESPUÉS de responderle
+    // a Stripe (liberar comparte archivos y manda correos, tarda).
+    after(async () => {
+      await pushAEmails(sb, [...new Set([...adminEmails(), ...crmEmails()])], {
+        titulo: saldoDespues <= 0.5 ? "💵 Saldo liquidado" : "💵 Abono al saldo",
+        cuerpo: `${venta?.folio ?? "Una venta"} · ${peso(monto)} por Stripe${saldoDespues > 0.5 ? ` · falta ${peso(saldoDespues)}` : " — queda en cero"}`,
+        url: "/admin/ventas",
+      });
 
-    // Quedó en cero: lo que estaba retenido se le muestra y le llega el correo.
-    if (saldoDespues <= 0.5) {
-      try { await liberarEntregas(sb, ventaId); } catch (e) { console.error("liberar-entregas:", e); }
-    }
+      // Quedó en cero: lo que estaba retenido se le muestra y le llega el correo.
+      if (saldoDespues <= 0.5) {
+        try { await liberarEntregas(sb, ventaId); } catch (e) { console.error("liberar-entregas:", e); }
+      }
+    });
 
     return NextResponse.json({ received: true, saldo: saldoDespues });
   } catch (e) {
@@ -706,44 +710,51 @@ async function handleCotizacionPago(stripe: Stripe, session: Stripe.Checkout.Ses
     });
     if (resultado) {
       await registrarComisionStripeEgreso(sb, resultado.ventaId, resultado.ventaFolio, new Date().toISOString().slice(0, 10), comisionMxn, meta.tramo_label || null);
-      // Si con este tramo quedó liquidada y había archivos retenidos, se le
-      // muestran y le llega el correo. `liberarEntregas` revisa el saldo sola.
-      try { await liberarEntregas(sb, resultado.ventaId); } catch (e) { console.error("liberar-entregas:", e); }
     }
 
-    if (resultado && !resultado.yaExistia) {
-      const detalleProyecto = resultado.proyectoCreado
-        ? `Proyecto ${resultado.proyectoFolio} creado.`
-        : "Falta armar el proyecto a mano.";
-      const detallePago = yaEstaCompleta
-        ? "Se pagó de una sola vez."
-        : `Fue ${meta.tramo_label || "el primer tramo"}; falta el resto por cobrar.`;
-      await pushAEmails(sb, correos, {
-        titulo: `✅ Venta creada sola — ${resultado.ventaFolio}`,
-        cuerpo: `${quien}${folio} generó venta. ${detallePago} ${detalleProyecto}`,
-        url: `https://admin.aridomusicgroup.com/admin/ventas`,
-      });
-    } else if (resultado && yaEstaCompleta) {
-      await pushAEmails(sb, correos, {
-        titulo: `🎉 Cotización pagada por completo — ${folio}`,
-        cuerpo: `${quien}se terminó de cobrar ${resultado.ventaFolio}.`,
-        url: `https://admin.aridomusicgroup.com/admin/ventas`,
-      });
-    } else if (resultado) {
-      await pushAEmails(sb, correos, {
-        titulo: `💰 Pago recibido — ${folio}`,
-        cuerpo: `${quien}${meta.tramo_label || "un tramo"} · $${monto.toLocaleString("es-MX")} ${(session.currency ?? "mxn").toUpperCase()}. Falta el resto de los tramos.`,
-        url: `https://admin.aridomusicgroup.com/admin/cotizaciones`,
-      });
-    } else {
-      // No se pudo crear/registrar la venta sola (dato faltante, error) —
-      // mismo aviso de siempre para que el staff la convierta a mano.
-      await pushAEmails(sb, correos, {
-        titulo: `💰 Pago recibido — ${folio}`,
-        cuerpo: `${quien}se recibió un pago pero no se pudo crear/actualizar la venta sola. Revísalo a mano.`,
-        url: `https://admin.aridomusicgroup.com/admin/cotizaciones`,
-      });
-    }
+    // Todo lo del dinero ya quedó escrito: entregas, correos y avisos salen
+    // DESPUÉS de responderle a Stripe.
+    after(async () => {
+      // Si con este tramo quedó liquidada y había archivos retenidos, se le
+      // muestran y le llega el correo. `liberarEntregas` revisa el saldo sola.
+      if (resultado) {
+        try { await liberarEntregas(sb, resultado.ventaId); } catch (e) { console.error("liberar-entregas:", e); }
+      }
+
+      if (resultado && !resultado.yaExistia) {
+        const detalleProyecto = resultado.proyectoCreado
+          ? `Proyecto ${resultado.proyectoFolio} creado.`
+          : "Falta armar el proyecto a mano.";
+        const detallePago = yaEstaCompleta
+          ? "Se pagó de una sola vez."
+          : `Fue ${meta.tramo_label || "el primer tramo"}; falta el resto por cobrar.`;
+        await pushAEmails(sb, correos, {
+          titulo: `✅ Venta creada sola — ${resultado.ventaFolio}`,
+          cuerpo: `${quien}${folio} generó venta. ${detallePago} ${detalleProyecto}`,
+          url: `https://admin.aridomusicgroup.com/admin/ventas`,
+        });
+      } else if (resultado && yaEstaCompleta) {
+        await pushAEmails(sb, correos, {
+          titulo: `🎉 Cotización pagada por completo — ${folio}`,
+          cuerpo: `${quien}se terminó de cobrar ${resultado.ventaFolio}.`,
+          url: `https://admin.aridomusicgroup.com/admin/ventas`,
+        });
+      } else if (resultado) {
+        await pushAEmails(sb, correos, {
+          titulo: `💰 Pago recibido — ${folio}`,
+          cuerpo: `${quien}${meta.tramo_label || "un tramo"} · $${monto.toLocaleString("es-MX")} ${(session.currency ?? "mxn").toUpperCase()}. Falta el resto de los tramos.`,
+          url: `https://admin.aridomusicgroup.com/admin/cotizaciones`,
+        });
+      } else {
+        // No se pudo crear/registrar la venta sola (dato faltante, error) —
+        // mismo aviso de siempre para que el staff la convierta a mano.
+        await pushAEmails(sb, correos, {
+          titulo: `💰 Pago recibido — ${folio}`,
+          cuerpo: `${quien}se recibió un pago pero no se pudo crear/actualizar la venta sola. Revísalo a mano.`,
+          url: `https://admin.aridomusicgroup.com/admin/cotizaciones`,
+        });
+      }
+    });
   } catch (e) {
     console.error("cotizacion_pago webhook failed:", e);
   }

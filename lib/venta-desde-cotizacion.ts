@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { resolverEquipo, crearTareasDeProyecto } from "@/lib/produccion-tareas";
 import { proyectoNaceBloqueado } from "@/lib/acuerdos/produccion-server";
 import { armarTemas } from "@/lib/armar-proyecto";
@@ -287,7 +288,9 @@ export async function crearVentaDesdeCotizacionPagada(
         }
         try { await crearPedidoDeProyecto(sb, proy.id); } catch { /* pedido-sync best-effort */ }
         // Y se le avisa por correo que ya puede agregar sus detalles (nunca lanza).
-        await avisarProyectoCreado(sb, proy.id);
+        // Después de responder: a esto sólo lo llama el webhook de Stripe.
+        const proyectoId = proy.id;
+        after(() => avisarProyectoCreado(sb, proyectoId));
         // Un EP/álbum nace con un contrato en borrador por rola (nunca lanza).
         await crearContratosDeRolas(sb, proy.id, "stripe");
         proyectoFolio = proyectoFolioGen;
