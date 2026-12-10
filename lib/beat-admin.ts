@@ -9,6 +9,7 @@ import { DIRECT_CHECKOUT_ENABLED } from "@/lib/site";
 import { EXCLUSIVE_DIRECT_PRICE } from "@/lib/exclusive";
 import { fichaVacia, LICENCIAS, type FichaRow, type LicenciaId, type PreciosEfectivos } from "@/lib/beat-ficha";
 import { nombreBeat, ventaEsDelBeat } from "@/lib/beat-nombre";
+import { conDatosDelReel, type ReelLigado } from "@/lib/beat-publicaciones";
 import type { Formato } from "@/lib/beats-auditoria";
 
 /**
@@ -200,21 +201,11 @@ async function publicacionesDe(id: string): Promise<PublicacionBeat[] | null> {
     .eq("beat_id", id)
     .order("publicado_at", { ascending: false, nullsFirst: false });
   if (error) return null;
-  const filas = data ?? [];
+  const filas = (data ?? []) as Omit<PublicacionBeat, "metricas">[];
   const ids = filas.map((p) => p.social_post_id).filter(Boolean) as string[];
-  const metricas = new Map<string, PublicacionBeat["metricas"]>();
-  if (ids.length) {
-    const { data: posts } = await sb.from("social_posts").select("id, reproducciones, likes, comentarios").in("id", ids);
-    for (const p of posts ?? []) {
-      metricas.set(p.id as string, {
-        reproducciones: Number(p.reproducciones) || 0, likes: Number(p.likes) || 0, comentarios: Number(p.comentarios) || 0,
-      });
-    }
-  }
-  return filas.map((p) => ({
-    ...(p as Omit<PublicacionBeat, "metricas">),
-    metricas: p.social_post_id ? metricas.get(p.social_post_id as string) ?? null : null,
-  }));
+  if (!ids.length) return conDatosDelReel(filas, []);
+  const { data: reels } = await sb.from("social_posts").select("id, thumbnail_url, reproducciones, likes, comentarios").in("id", ids);
+  return conDatosDelReel(filas, (reels ?? []) as ReelLigado[]);
 }
 
 /**
