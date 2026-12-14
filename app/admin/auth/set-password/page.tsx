@@ -31,7 +31,7 @@ export default function SetPassword() {
       const { error } = await supabase.auth.updateUser({ password: pw });
       if (error) { setError(error.message); setBusy(false); return; }
       setDone(true);
-      setTimeout(() => { window.location.href = "/admin"; }, 1200);
+      setTimeout(() => { window.location.href = "/admin/hoy"; }, 1200);
     } catch {
       setError("Algo salió mal. Intenta de nuevo.");
       setBusy(false);

@@ -51,6 +51,15 @@ export function CobranzaPanel() {
 
   useEffect(() => { cargar(); }, [cargar]);
 
+  // La pantalla Hoy manda aquí con #cobranza. El panel no existe hasta que
+  // carga, así que el navegador no lo encuentra solo: se baja cuando aparece.
+  const hayLista = Boolean(lista?.length);
+  useEffect(() => {
+    if (hayLista && window.location.hash === "#cobranza") {
+      document.getElementById("cobranza")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [hayLista]);
+
   const verCorreo = async (d: Deudor, toque: number) => {
     setBusy(`${d.ventaId}-ver`);
     try {
@@ -108,7 +117,7 @@ export function CobranzaPanel() {
   const agotados = lista.filter((d) => d.siguiente === null);
 
   return (
-    <div className="mb-5 rounded-2xl border border-white/10 bg-lgb-surface overflow-hidden">
+    <div id="cobranza" className="mb-5 scroll-mt-4 rounded-2xl border border-white/10 bg-lgb-surface overflow-hidden">
       <button onClick={() => setAbierto(!abierto)}
         className="w-full flex items-center gap-2.5 px-4 py-3.5 text-left hover:bg-white/[0.02] transition-colors cursor-pointer">
         <Send size={15} className="text-lgb-red shrink-0" />

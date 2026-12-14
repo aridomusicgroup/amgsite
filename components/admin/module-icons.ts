@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Package, Wallet, Users, Music2, Receipt, DownloadCloud,
   Megaphone, ClipboardList, BarChart3, TrendingUp, Settings, FileText, History,
-  GraduationCap, Terminal, Tags, Circle, type LucideIcon,
+  GraduationCap, Terminal, Tags, Circle, Sun, type LucideIcon,
 } from "lucide-react";
 
 /**
@@ -14,6 +14,7 @@ import {
  * aburrido.
  */
 const ICONOS: Record<string, LucideIcon> = {
+  "/admin/hoy": Sun,
   "/admin": LayoutDashboard,
   "/admin/produccion": ClipboardList,
   "/admin/actividad": History,

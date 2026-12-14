@@ -29,6 +29,7 @@ export interface ModuleDef {
 }
 
 export const MODULES: ModuleDef[] = [
+  { href: "/admin/hoy", label: "Hoy", grupo: "operacion", desc: "Lo que te toca hoy y lo que se nos está pasando." },
   { href: "/admin", label: "Dashboard", grupo: "dinero", desc: "Resumen del negocio y sus números." },
   { href: "/admin/produccion", label: "Producción", grupo: "operacion", desc: "Tablero de proyectos y tareas." },
   { href: "/admin/actividad", label: "Actividad", grupo: "operacion", desc: "Quién hizo qué y cuándo." },
@@ -76,9 +77,9 @@ export const ROLE_MODULES: Record<string, RoleModules> = {
   // El admin ve todo (base, bloqueado).
   admin: { base: ALL, optional: [], defaultOn: [] },
   // Tozi: base bloqueada + opcionales (por defecto prendidos = lo que ya tenía).
-  crm: { base: ["/admin/produccion", "/admin/rendimiento", "/admin/ajustes"], optional: OPCIONALES, defaultOn: CRM_DEFAULT },
+  crm: { base: ["/admin/hoy", "/admin/produccion", "/admin/rendimiento", "/admin/ajustes"], optional: OPCIONALES, defaultOn: CRM_DEFAULT },
   // Diego/Leo: base mínima; los opcionales los prende un admin.
-  produccion: { base: ["/admin/produccion", "/admin/rendimiento", "/admin/ajustes"], optional: OPCIONALES, defaultOn: [] },
+  produccion: { base: ["/admin/hoy", "/admin/produccion", "/admin/rendimiento", "/admin/ajustes"], optional: OPCIONALES, defaultOn: [] },
 };
 
 /** Módulos efectivos de un usuario (base + opcionales habilitados), en orden canónico. */

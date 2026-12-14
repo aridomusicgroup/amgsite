@@ -1,7 +1,7 @@
 {
   "name": "ARIDO Panel",
   "short_name": "ARIDO",
-  "start_url": "/admin/produccion",
+  "start_url": "/admin/hoy",
   "scope": "/",
   "display": "standalone",
   "background_color": "#0a0a0a",

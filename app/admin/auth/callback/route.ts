@@ -11,5 +11,5 @@ export async function GET(req: NextRequest) {
     await supabase.auth.exchangeCodeForSession(code);
   }
 
-  return NextResponse.redirect(`${origin}/admin`);
+  return NextResponse.redirect(`${origin}/admin/hoy`);
 }

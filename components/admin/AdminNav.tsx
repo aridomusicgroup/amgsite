@@ -43,8 +43,12 @@ const allLinks = MODULES.map((m) => ({
  *  de lo que ayudan: quien tiene 3 secciones no necesita índice. */
 const MINIMO_PARA_AGRUPAR = 8;
 
-/** La portada del panel va fija hasta arriba, fuera de los grupos. */
-const PORTADA = "/admin";
+/**
+ * Van fijos hasta arriba, fuera de los grupos y antes que cualquier orden hecho
+ * a mano: Hoy (donde se cae al entrar) y la portada del Dashboard. Si Hoy
+ * pudiera acabar quinto en la barra del celular, nadie lo abriría.
+ */
+const FIJOS = ["/admin/hoy", "/admin"];
 
 const VISTO_KEY = "arido-actividad-visto";
 
@@ -112,6 +116,10 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
       return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
     });
   }
+  links = [
+    ...FIJOS.flatMap((h) => links.filter((l) => l.href === h)),
+    ...links.filter((l) => !FIJOS.includes(l.href)),
+  ];
 
   /**
    * Los mismos links, repartidos por área — SOLO para el menú de escritorio.
@@ -122,12 +130,12 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
    * y el resultado era que los dos que más usan el panel —justo los que habían
    * acomodado su menú— eran los únicos que nunca veían las áreas.
    */
-  const portada = links.find((l) => l.href === PORTADA) ?? null;
+  const fijos = links.filter((l) => FIJOS.includes(l.href));
   const agrupado =
     links.length >= MINIMO_PARA_AGRUPAR
       ? GRUPOS.map((g) => ({
           grupo: g as Grupo,
-          items: links.filter((l) => l.grupo === g && l.href !== PORTADA),
+          items: links.filter((l) => l.grupo === g && !FIJOS.includes(l.href)),
         })).filter((s) => s.items.length > 0)
       : null;
 
@@ -161,7 +169,7 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
   // El área que contiene la página abierta se muestra aunque esté cerrada: dejar
   // de ver dónde estás parado por un colapso guardado hace semanas es peor que
   // el ahorro de espacio. No se toca lo guardado; al navegar fuera vuelve a cerrarse.
-  const grupoActivo = links.find((l) => l.href !== PORTADA && isActive(l.href))?.grupo;
+  const grupoActivo = links.find((l) => !FIJOS.includes(l.href) && isActive(l.href))?.grupo;
 
   /** Un link del menú de escritorio. Se usa igual agrupado o plano. */
   const linkEscritorio = (l: (typeof allLinks)[number]) => {
@@ -228,7 +236,7 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
         <nav className="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto overscroll-contain hide-scrollbar">
           {agrupado ? (
             <>
-              {portada && linkEscritorio(portada)}
+              {fijos.map(linkEscritorio)}
               {agrupado.map((s) => {
                 const abierta = !cerradas.includes(s.grupo) || s.grupo === grupoActivo;
                 // Si Producción quedó escondida, su puntito sube al encabezado:

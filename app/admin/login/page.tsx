@@ -33,7 +33,7 @@ export default function AdminLogin() {
         setError("Correo o contraseña incorrectos. ¿Aún no tienes contraseña? Créala abajo.");
         setBusy(false);
       } else {
-        window.location.href = "/admin";
+        window.location.href = "/admin/hoy";
       }
     } catch {
       setError("Algo salió mal. Intenta de nuevo.");
