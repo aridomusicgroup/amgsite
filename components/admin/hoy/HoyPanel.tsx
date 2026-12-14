@@ -7,11 +7,13 @@ import type { DatosHoy, DiaPersona } from "@/lib/hoy-data";
 import { TuDia, diaLargo } from "./TuDia";
 import { RadarHoy } from "./RadarHoy";
 import { TutorialHoy, useTutorialHoy } from "./TutorialHoy";
+import { EstadoPunto } from "./marcas-tarea";
+import { urgenciaEntrega } from "@/lib/hoy-dia";
 
 type Vista = "yo" | "equipo";
 
 /** El día de cada quien, de un vistazo y sin botones: para la junta, no para trabajar. */
-function DiaEquipo({ gente }: { gente: DiaPersona[] }) {
+function DiaEquipo({ gente, hoy }: { gente: DiaPersona[]; hoy: string }) {
   return (
     <section aria-labelledby="dia-equipo" className="flex flex-col gap-3">
       <h2 id="dia-equipo" className="text-lg font-semibold">El día del equipo</h2>
@@ -28,12 +30,18 @@ function DiaEquipo({ gente }: { gente: DiaPersona[] }) {
               {p.dia.hoy.length} por hacer{p.dia.hechasHoy.length ? ` · ${p.dia.hechasHoy.length} hechas` : ""}
             </span>
           </div>
-          {p.dia.hoy.map((t) => (
-            <Link key={t.id} href={`/admin/produccion?destacar=${t.id}`} className="mt-1.5 flex items-baseline gap-2 text-[13px] hover:underline underline-offset-2">
-              <span className="min-w-0 flex-1 truncate text-white/70">{t.titulo} · {t.proyecto}</span>
-              {t.arrastre > 0 && <span className="shrink-0 text-xs font-semibold text-amber-300">{t.arrastre} d</span>}
-            </Link>
-          ))}
+          {p.dia.hoy.map((t) => {
+            const u = urgenciaEntrega(t.proyectoEntrega, hoy);
+            const aprieta = u !== null && u.nivel !== "cerca";
+            return (
+              <Link key={t.id} href={`/admin/produccion?destacar=${t.id}`} className="mt-1.5 flex items-center gap-2 text-[13px] hover:underline underline-offset-2">
+                <EstadoPunto estado={t.proyectoEstado} />
+                <span className="min-w-0 flex-1 truncate text-white/70">{t.titulo} · {t.proyecto}</span>
+                {aprieta && <span className="shrink-0 text-xs font-semibold text-red-300">{u.nivel === "vencida" ? "vencida" : "entrega encima"}</span>}
+                {t.arrastre > 0 && <span className="shrink-0 text-xs font-semibold text-amber-300">{t.arrastre} d</span>}
+              </Link>
+            );
+          })}
         </article>
       ))}
     </section>
@@ -99,13 +107,15 @@ export function HoyPanel({ datos }: { datos: DatosHoy }) {
 
       {/* Celular: primero el radar (compacto, una línea por tarjeta) y luego el día.
           Escritorio: el día a la izquierda, el radar a la derecha. */}
-      <div className="grid gap-8 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:items-start">
-        <div className="order-2 md:order-1">
+      {/* grid-cols-1 = minmax(0,1fr) y min-w-0: sin eso, un texto largo de un aviso
+          abierto (un seguimiento) estiraba la columna y la caja se salía del celular. */}
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] md:items-start">
+        <div className="order-2 min-w-0 md:order-1">
           {vista === "yo" && datos.miDia
             ? <TuDia dia={datos.miDia} hoy={datos.hoy} manana={datos.manana} />
-            : <DiaEquipo gente={datos.equipoDia} />}
+            : <DiaEquipo gente={datos.equipoDia} hoy={datos.hoy} />}
         </div>
-        <div className="order-1 md:order-2">
+        <div className="order-1 min-w-0 md:order-2">
           <RadarHoy
             key={vista}
             tarjetas={vista === "yo" ? datos.radarYo : datos.radarEquipo}

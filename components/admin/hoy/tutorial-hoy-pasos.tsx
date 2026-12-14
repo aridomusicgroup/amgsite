@@ -96,7 +96,9 @@ export const PASOS: PasoTutorial[] = [
     titulo: "Tu día",
     texto: (
       <>
-        Tus tareas con día de hoy. Toca el <B>círculo</B> cuando la termines y <B>Mañana</B> si hoy no sale. Lo que
+        Tus tareas con día de hoy. Toca el <B>círculo</B> cuando la termines y <B>Mañana</B> si hoy no sale. La raya
+        de la izquierda es el <B>estado del proyecto</B>, con los colores del tablero. A una semana de la entrega sale un
+        aviso <span className="text-red-300">rojo</span>; a 3 días o menos el renglón se tiñe y sube hasta arriba. Lo que
         viene arrastrándose de días anteriores se marca en <span className="text-amber-300">ámbar</span>.
       </>
     ),

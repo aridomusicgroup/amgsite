@@ -845,6 +845,17 @@ export const ESTADO_PROY_BORDE: Record<string, string> = {
   cancelado: "border-l-white/10",
 };
 
+/** El mismo estado como punto, para listas compactas (Hoy: mañana, equipo). */
+export const ESTADO_PROY_PUNTO: Record<string, string> = {
+  cola: "bg-white/40",
+  produccion: "bg-amber-400",
+  revision: "bg-purple-400",
+  entregado: "bg-blue-400",
+  cerrado: "bg-green-400",
+  pausado: "bg-white/20",
+  cancelado: "bg-white/15",
+};
+
 export const TIPO_PROY_LABEL: Record<string, string> = {
   beat_personalizado: "Beat personalizado", bp_letra: "BP + Letra", grabacion: "Grabación",
   mezcla_master: "Mezcla / Master", mezcla_voces: "Mezcla de voces", exclusividad: "Exclusividad",

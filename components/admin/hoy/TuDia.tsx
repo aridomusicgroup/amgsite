@@ -4,14 +4,12 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, ChevronDown } from "lucide-react";
-import { agruparPorProyecto, type Dia, type TareaDia, type TareaDeHoy } from "@/lib/hoy-dia";
+import { agruparPorProyecto, ordenarDeHoy, urgenciaEntrega, type Dia, type TareaDia, type TareaDeHoy } from "@/lib/hoy-dia";
 import { palomear, ponerDia } from "./hoy-acciones";
+import { EstadoPill, EstadoPunto, UrgenciaBadge, bordeEstado, fondoUrgencia } from "./marcas-tarea";
 
 /** Grupos de "sin día" que se enseñan antes de "ver todos": elegir no es revisar el backlog. */
 const GRUPOS_VISIBLES = 4;
-
-const diasEntre = (a: string, b: string) =>
-  Math.round((Date.parse(b + "T12:00:00Z") - Date.parse(a + "T12:00:00Z")) / 86400000);
 
 export const diaLargo = (iso: string): string =>
   new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" })
@@ -21,19 +19,8 @@ function arrastreTexto(d: number): string {
   return d === 1 ? "viene de ayer" : `viene de hace ${d} días`;
 }
 
-/** Sólo cuando la entrega del proyecto aprieta; con 14 de 20 sin fecha, decirlo siempre sería ruido. */
-function chipEntrega(entrega: string | null, hoy: string): string | null {
-  if (!entrega) return null;
-  const d = diasEntre(hoy, entrega);
-  if (d < 0) return "entrega vencida";
-  if (d === 0) return "se entrega hoy";
-  if (d === 1) return "se entrega mañana";
-  if (d <= 3) return `se entrega en ${d} días`;
-  return null;
-}
-
 const Chip = ({ texto, ambar }: { texto: string; ambar?: boolean }) => (
-  <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${ambar ? "border-amber-300/30 text-amber-300" : "border-white/10 text-white/50"}`}>
+  <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${ambar ? "border-amber-300/30 text-amber-300" : "border-white/10 text-white/50"}`}>
     {texto}
   </span>
 );
@@ -41,46 +28,49 @@ const Chip = ({ texto, ambar }: { texto: string; ambar?: boolean }) => (
 function Renglon({ t, hoy, onHecha, onManana }: {
   t: TareaDeHoy; hoy: string; onHecha: () => void; onManana: () => void;
 }) {
-  const entrega = chipEntrega(t.proyectoEntrega, hoy);
+  const urgencia = urgenciaEntrega(t.proyectoEntrega, hoy);
   return (
-    <div className="flex items-center gap-3.5 border-b border-white/5 px-4 py-3.5 last:border-b-0">
-      {t.esCancion ? (
-        // Palomear una canción de un clic marcaría todas sus subtareas: eso se hace en el tablero.
-        <span aria-hidden className="h-[22px] w-[22px] shrink-0 rounded-full border-2 border-dashed border-white/15" />
-      ) : (
+    // Borde izquierdo = estado del proyecto (como en el tablero); tinte rojo = la entrega aprieta.
+    <div className={`border-b border-l-4 border-white/5 px-4 py-3.5 last:border-b-0 ${bordeEstado(t.proyectoEstado)} ${fondoUrgencia(urgencia)}`}>
+      <div className="flex items-center gap-3.5">
+        {t.esCancion ? (
+          // Palomear una canción de un clic marcaría todas sus subtareas: eso se hace en el tablero.
+          <span aria-hidden className="h-[22px] w-[22px] shrink-0 rounded-full border-2 border-dashed border-white/15" />
+        ) : (
+          <button
+            type="button"
+            onClick={onHecha}
+            aria-label={`Marcar hecha: ${t.titulo}`}
+            className="h-[22px] w-[22px] shrink-0 cursor-pointer rounded-full border-2 border-white/30 transition-colors hover:border-green-400 hover:bg-green-400/10"
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-medium">{t.titulo}</p>
+          <p className="truncate text-[13px] text-white/45">
+            <Link href={`/admin/produccion?destacar=${t.id}`} className="hover:text-white/70">{t.proyecto}</Link>
+          </p>
+        </div>
         <button
           type="button"
-          onClick={onHecha}
-          aria-label={`Marcar hecha: ${t.titulo}`}
-          className="h-[22px] w-[22px] shrink-0 cursor-pointer rounded-full border-2 border-white/30 transition-colors hover:border-green-400 hover:bg-green-400/10"
-        />
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-medium">{t.titulo}</p>
-        <p className="truncate text-[13px] text-white/45">
-          <Link href={`/admin/produccion?destacar=${t.id}`} className="hover:text-white/70">{t.proyecto}</Link>
-          {/* En el celular no caben los chips: lo que se arrastra va en la misma línea. */}
-          {t.arrastre > 0 && <span className="text-amber-300 sm:hidden"> · {arrastreTexto(t.arrastre)}</span>}
-        </p>
+          onClick={onManana}
+          aria-label={`Pasar a mañana: ${t.titulo}`}
+          className="shrink-0 cursor-pointer rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-white/60 transition-colors hover:border-white/25 hover:text-white"
+        >
+          Mañana
+        </button>
       </div>
-      <div className="hidden flex-wrap justify-end gap-1.5 sm:flex">
+      {/* A todo el ancho (también bajo "Mañana"): en la columna del título los avisos no cabían en el celular. */}
+      <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 pl-9">
+        <EstadoPill estado={t.proyectoEstado} />
+        <UrgenciaBadge u={urgencia} />
         {t.arrastre > 0 && <Chip texto={arrastreTexto(t.arrastre)} ambar />}
-        {entrega && <Chip texto={entrega} ambar={entrega === "entrega vencida"} />}
       </div>
-      <button
-        type="button"
-        onClick={onManana}
-        aria-label={`Pasar a mañana: ${t.titulo}`}
-        className="shrink-0 cursor-pointer rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-white/60 transition-colors hover:border-white/25 hover:text-white"
-      >
-        Mañana
-      </button>
     </div>
   );
 }
 
 /** "Elegir para hoy": las tareas sin día, por proyecto, con un botón para traerlas. */
-function Elegir({ tareas, onElegir }: { tareas: TareaDia[]; onElegir: (t: TareaDia, cuando: "hoy" | "manana") => void }) {
+function Elegir({ tareas, hoy, onElegir }: { tareas: TareaDia[]; hoy: string; onElegir: (t: TareaDia, cuando: "hoy" | "manana") => void }) {
   const [todos, setTodos] = useState(false);
   const grupos = agruparPorProyecto(tareas);
   const visibles = todos ? grupos : grupos.slice(0, GRUPOS_VISIBLES);
@@ -88,7 +78,11 @@ function Elegir({ tareas, onElegir }: { tareas: TareaDia[]; onElegir: (t: TareaD
     <div className="flex flex-col gap-3 border-t border-dashed border-white/10 px-4 pb-4 pt-3">
       {visibles.map((g) => (
         <div key={g.proyectoId}>
-          <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-white/40">{g.proyecto}</p>
+          <div className="mb-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <EstadoPunto estado={g.tareas[0]?.proyectoEstado ?? ""} />
+            <p className="min-w-0 truncate text-[11px] font-semibold uppercase tracking-wider text-white/40">{g.proyecto}</p>
+            <UrgenciaBadge u={urgenciaEntrega(g.entrega, hoy)} />
+          </div>
           {g.tareas.map((t) => (
             <div key={t.id} className="flex items-center gap-2 py-1.5">
               <span className="min-w-0 flex-1 truncate text-sm">{t.titulo}</span>
@@ -142,11 +136,16 @@ export function TuDia({ dia, hoy, manana }: { dia: Dia; hoy: string; manana: str
     else marcar(id, null);
   };
 
-  const deHoy = [...dia.hoy, ...traidas.filter((t) => !dia.hoy.some((h) => h.id === t.id))];
+  const deHoy = ordenarDeHoy([...dia.hoy, ...traidas.filter((t) => !dia.hoy.some((h) => h.id === t.id))], hoy);
   const pendientes = deHoy.filter((t) => !fuera[t.id]);
   const hechasLocal = deHoy.filter((t) => fuera[t.id] === "hecha");
   const hechas = [...dia.hechasHoy, ...hechasLocal.filter((t) => !dia.hechasHoy.some((h) => h.id === t.id))];
   const sinDia = dia.sinDia.filter((t) => !fuera[t.id] && !traidas.some((x) => x.id === t.id));
+  // Lo que no tiene día no sale arriba: si su entrega ya aprieta, que se note sin abrir la lista.
+  const sinDiaUrgentes = sinDia.filter((t) => {
+    const u = urgenciaEntrega(t.proyectoEntrega, hoy);
+    return u !== null && u.nivel !== "cerca";
+  }).length;
   // Lo que se acaba de pasar a mañana se ve ya en mañana, sin esperar la recarga.
   const movidas = [...deHoy, ...dia.sinDia].filter((t) => fuera[t.id] === "movida" && !dia.manana.some((m) => m.id === t.id));
   const deManana = [...dia.manana, ...movidas];
@@ -194,6 +193,11 @@ export function TuDia({ dia, hoy, manana }: { dia: Dia; hoy: string; manana: str
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-medium">{sinDia.length} {sinDia.length === 1 ? "tarea tuya sin día" : "tareas tuyas sin día"}</span>
               <span className="text-[13px] text-white/45">Sin día no aparecen aquí ni avisan. Escoge las de hoy.</span>
+              {sinDiaUrgentes > 0 && (
+                <span className="text-[13px] font-medium text-red-300">
+                  {sinDiaUrgentes === 1 ? "1 es de una entrega vencida o encima" : `${sinDiaUrgentes} son de entregas vencidas o encima`}
+                </span>
+              )}
             </div>
             <button type="button" onClick={() => setEligiendo(!eligiendo)} aria-expanded={eligiendo}
               className="flex cursor-pointer items-center gap-1.5 rounded-full border border-white/20 px-4 py-2 text-[13px] font-semibold hover:border-white/40">
@@ -201,16 +205,24 @@ export function TuDia({ dia, hoy, manana }: { dia: Dia; hoy: string; manana: str
               <ChevronDown size={14} className={`transition-transform ${eligiendo ? "rotate-180" : ""}`} aria-hidden />
             </button>
           </div>
-          {eligiendo && <Elegir tareas={sinDia} onElegir={elegir} />}
+          {eligiendo && <Elegir tareas={sinDia} hoy={hoy} onElegir={elegir} />}
         </div>
       )}
 
       {deManana.length > 0 && (
         <div className="px-1">
           <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/40">Mañana · {diaLargo(manana)}</p>
-          {deManana.map((t) => (
-            <p key={t.id} className="truncate py-0.5 text-[13px] text-white/60">{t.titulo} · {t.proyecto}</p>
-          ))}
+          {deManana.map((t) => {
+            const u = urgenciaEntrega(t.proyectoEntrega, hoy);
+            const aprieta = u && u.nivel !== "cerca";
+            return (
+              <p key={t.id} className="flex min-w-0 items-center gap-2 py-0.5 text-[13px] text-white/60">
+                <EstadoPunto estado={t.proyectoEstado} />
+                <span className="min-w-0 flex-1 truncate">{t.titulo} · {t.proyecto}</span>
+                {aprieta && <span className="shrink-0 text-xs font-medium text-red-300">{u.nivel === "vencida" ? "vencida" : "entrega encima"}</span>}
+              </p>
+            );
+          })}
         </div>
       )}
     </section>
