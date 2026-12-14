@@ -271,6 +271,8 @@ export async function PATCH(req: NextRequest) {
     if (k in b) patch[k] = b[k] ? b[k] : null;
   }
   if ("compas" in b) patch.compas = limpiarCompas(b.compas);
+  // El check "El cliente ve la fecha" de la ficha. Sólo un true explícito la enseña.
+  if ("entrega_visible_cliente" in b) patch.entrega_visible_cliente = b.entrega_visible_cliente === true;
   if (b.estado && ESTADOS.includes(b.estado)) patch.estado = b.estado;
   if (["baja", "media", "alta"].includes(b.prioridad)) patch.prioridad = b.prioridad;
   if ("responsables" in b) {

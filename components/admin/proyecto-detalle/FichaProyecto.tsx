@@ -4,6 +4,7 @@ import { ExternalLink, Pencil } from "lucide-react";
 import { PRIORIDAD_LABEL, TIPO_PROY_LABEL, type ProyectoDetalle } from "@/lib/erp-data";
 import { EDAD_ALERTA, EDAD_AVISO, PRIOR_DOT, edadDe, esContenido, esContenidoPub, llevaFicha } from "@/components/admin/ProduccionBoard";
 import { AvisoDetallesCliente } from "@/components/admin/proyecto-detalle/AvisoDetallesCliente";
+import { EntregaVisibleCliente } from "@/components/admin/proyecto-detalle/EntregaVisibleCliente";
 
 const fecha = (s: string | null) =>
   s ? new Date(s + "T12:00:00").toLocaleDateString("es-MX", { day: "2-digit", month: "short", year: "numeric" }) : null;
@@ -101,6 +102,7 @@ export function FichaProyecto({ proyecto: p, ventaLabel, isAdmin, onEditar }: {
               · lleva {edad} {edad === 1 ? "día" : "días"} abierto
             </span>
           )}
+          {p.clase === "produccion" && <EntregaVisibleCliente proyectoId={p.id} visible={p.entrega_visible_cliente} />}
         </Dato>
 
         {conMusica && (

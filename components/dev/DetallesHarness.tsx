@@ -42,8 +42,8 @@ const CASOS: Caso[] = [
     proyecto: { ...base }, temas: [],
   },
   {
-    id: "b", nombre: "Beat · el estudio ya puso el BPM", tipoLabel: "Beat personalizado", disponible: true,
-    proyecto: { ...base, titulo: "Corrido tumbado", bpm: 140, tonalidad: "Am", campos_cliente: ["tonalidad"], brief_cliente: "Quiero algo oscuro, tipo Peso Pluma." },
+    id: "b", nombre: "Beat · el estudio ya puso el BPM · fecha visible", tipoLabel: "Beat personalizado", disponible: true,
+    proyecto: { ...base, titulo: "Corrido tumbado", entrega_visible_cliente: true, bpm: 140, tonalidad: "Am", campos_cliente: ["tonalidad"], brief_cliente: "Quiero algo oscuro, tipo Peso Pluma." },
     temas: [],
   },
   {

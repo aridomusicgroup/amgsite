@@ -130,12 +130,14 @@ export function DetallesProyecto({ pedidoId, vista: inicial, tipoLabel }: {
           <dt className="text-[11px] font-medium text-white/40 mb-1">Tipo de producción</dt>
           <dd className="text-white/85">{tipoLabel}</dd>
         </div>
-        <div>
-          <dt className="text-[11px] font-medium text-white/40 mb-1">Entrega estimada</dt>
-          <dd className={vista.fechaEntrega ? "text-white/85" : "text-white/30"}>
-            {vista.fechaEntrega ? fechaLarga(vista.fechaEntrega) : "Por definir"}
-          </dd>
-        </div>
+        {vista.mostrarEntrega && (
+          <div>
+            <dt className="text-[11px] font-medium text-white/40 mb-1">Entrega estimada</dt>
+            <dd className={vista.fechaEntrega ? "text-white/85" : "text-white/30"}>
+              {vista.fechaEntrega ? fechaLarga(vista.fechaEntrega) : "Por definir"}
+            </dd>
+          </div>
+        )}
       </dl>
 
       {tempoCongelado && (

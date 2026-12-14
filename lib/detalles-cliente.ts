@@ -218,6 +218,9 @@ export interface DetallesVista {
   tipo: string | null;
   estado: string;
   esAlbum: boolean;
+  /** El equipo palomeó "El cliente ve la fecha". Si no, el renglón de la entrega ni se pinta. */
+  mostrarEntrega: boolean;
+  /** La entrega estimada; null si no hay o si no se le enseña (entonces ni viaja al navegador). */
   fechaEntrega: string | null;
   /** Lo del proyecto entero (en un EP/álbum, solo los comentarios generales del disco). */
   proyecto: UnidadVista;
@@ -240,6 +243,8 @@ export interface FilaProyectoDetalles {
   brief_cliente: string | null;
   campos_cliente: string[] | null;
   fecha_entrega: string | null;
+  /** supabase-entrega-visible-cliente.sql. Sin la columna (o sin palomear) la fecha queda oculta. */
+  entrega_visible_cliente?: boolean | null;
   detalles_cliente_at: string | null;
 }
 
@@ -285,6 +290,8 @@ export function armarVista(d: {
 }): DetallesVista {
   const p = d.proyecto;
   const esAlbum = p.tipo === "ep" || p.tipo === "album";
+  // La fecha de entrega sólo se le enseña al cliente si el equipo lo decidió.
+  const mostrarEntrega = p.entrega_visible_cliente === true;
   // Sin el SQL no se puede guardar nada: ningún campo queda abierto.
   const estadoCampos = d.disponible ? p.estado : "cerrado";
   const notasAbiertas = d.disponible && ESTADOS_CON_COMENTARIOS.includes(p.estado);
@@ -309,7 +316,8 @@ export function armarVista(d: {
     tipo: p.tipo ?? null,
     estado: p.estado,
     esAlbum,
-    fechaEntrega: p.fecha_entrega ?? null,
+    mostrarEntrega,
+    fechaEntrega: mostrarEntrega ? p.fecha_entrega ?? null : null,
     proyecto,
     temas,
     faltan: todos.filter((c) => c.estado === "editable" && c.valor === null).length,

@@ -19,7 +19,7 @@ const PUSH_CADA_MS = 10 * 60_000;
 const MAX_TEMAS_POR_GUARDADO = 60;
 
 const COLS_PROYECTO = "titulo, tipo, estado, tonalidad, bpm, compas, fecha_entrega, responsables";
-const COLS_PROYECTO_NUEVAS = "brief_cliente, campos_cliente, detalles_cliente_at";
+const COLS_PROYECTO_NUEVAS = "brief_cliente, campos_cliente, detalles_cliente_at, entrega_visible_cliente";
 const COLS_TEMA = "id, titulo, tonalidad, bpm, compas";
 const COLS_TEMA_NUEVAS = "notas_cliente, campos_cliente";
 

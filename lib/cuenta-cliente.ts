@@ -189,9 +189,12 @@ export interface PedidoDetalle {
   revisionActual: number;
   /** EP o Álbum: cada tarea es una canción, no una etapa. Cambia el lenguaje. */
   esAlbum: boolean;
-  /** Entrega ESTIMADA (`proyectos.fecha_entrega`, YYYY-MM-DD) o null si no se ha fijado. */
+  /**
+   * Entrega ESTIMADA (`proyectos.fecha_entrega`, YYYY-MM-DD). null si no se ha
+   * fijado o si el equipo no la quiere enseñar (`entrega_visible_cliente`).
+   */
   fechaEntrega: string | null;
-  /** Entrega REAL, cuando ya se entregó. Manda sobre la estimada al pintarla. */
+  /** Entrega REAL, cuando ya se entregó. Manda sobre la estimada al pintarla. Misma regla de visibilidad. */
   fechaEntregaReal: string | null;
   tareas: PedidoTarea[];
   hechas: number;
@@ -281,18 +284,24 @@ export async function getPedidoDetalle(email: string, orderId: string): Promise<
     let fechaEntrega: string | null = null;
     let fechaEntregaReal: string | null = null;
     let tareas: PedidoTarea[] = [];
-    const { data: proy } = await sb
-      .from("proyectos")
-      .select("id, tipo, estado, entregable_url, revision_actual, fecha_entrega, fecha_entrega_real")
-      .eq("order_id", orderId)
-      .maybeSingle();
+    const COLS_PROY = "id, tipo, estado, entregable_url, revision_actual, fecha_entrega, fecha_entrega_real";
+    const leerProy = (cols: string) => sb.from("proyectos").select(cols).eq("order_id", orderId).maybeSingle();
+    let res = await leerProy(`${COLS_PROY}, entrega_visible_cliente`);
+    // Sin supabase-entrega-visible-cliente.sql la columna no existe: se lee lo
+    // demás (el avance no se puede quedar en blanco) y las fechas siguen ocultas.
+    if (res.error) res = await leerProy(COLS_PROY);
+    const proy = res.data as Record<string, unknown> | null;
     if (proy) {
       proyectoEstado = (proy.estado as string) ?? null;
       entregableUrl = (proy.entregable_url as string | null) ?? null;
       revisionActual = Number(proy.revision_actual) || 0;
       esAlbum = ["ep", "album"].includes(String(proy.tipo ?? ""));
-      fechaEntrega = (proy.fecha_entrega as string | null) ?? null;
-      fechaEntregaReal = (proy.fecha_entrega_real as string | null) ?? null;
+      // Por default el cliente NO ve fechas de entrega: sólo si el equipo palomeó
+      // "El cliente ve la fecha" en la ficha del proyecto.
+      if (proy.entrega_visible_cliente === true) {
+        fechaEntrega = (proy.fecha_entrega as string | null) ?? null;
+        fechaEntregaReal = (proy.fecha_entrega_real as string | null) ?? null;
+      }
       const { data: ts } = await sb
         .from("proyecto_tareas")
         .select("id, titulo, hecho, completado_at, orden, visible_cliente, revision")

@@ -920,6 +920,8 @@ export interface Proyecto {
   detalles_avisado_at: string | null;
   /** El cliente aún no firma el acuerdo de SU producción: el anticipo entró, pero el trabajo no arranca. */
   acuerdo_pendiente: boolean;
+  /** El cliente ve la fecha de entrega en su cuenta (supabase-entrega-visible-cliente.sql). Por default no. */
+  entrega_visible_cliente: boolean;
   /** Carpeta de Drive donde el cliente sube sus archivos (null si aún no se crea o Drive no está configurado). */
   drive_folder_id: string | null;
   plataforma: string | null; fecha_publicacion: string | null; link_post: string | null;
@@ -1082,6 +1084,7 @@ export async function getProyectos(): Promise<Proyecto[]> {
       detalles_cliente_at: (p.detalles_cliente_at as string | null) ?? null,
       detalles_avisado_at: (p.detalles_avisado_at as string | null) ?? null,
       acuerdo_pendiente: !!p.acuerdo_pendiente,
+      entrega_visible_cliente: p.entrega_visible_cliente === true,
       drive_folder_id: (p.drive_folder_id as string | null) ?? null,
       plataforma: (p.plataforma as string | null) ?? null,
       fecha_publicacion: (p.fecha_publicacion as string | null) ?? null,
@@ -1404,6 +1407,7 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
       detalles_cliente_at: (p.detalles_cliente_at as string | null) ?? null,
       detalles_avisado_at: (p.detalles_avisado_at as string | null) ?? null,
     acuerdo_pendiente: !!p.acuerdo_pendiente,
+    entrega_visible_cliente: p.entrega_visible_cliente === true,
     drive_folder_id: (p.drive_folder_id as string | null) ?? null,
     plataforma: (p.plataforma as string | null) ?? null,
     fecha_publicacion: (p.fecha_publicacion as string | null) ?? null,
