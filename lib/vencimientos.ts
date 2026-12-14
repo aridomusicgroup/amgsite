@@ -11,19 +11,28 @@
 /** Estados en los que el proyecto ya salió del tablero y deja de contar. */
 export const FUERA_TABLERO = ["entregado", "cerrado", "cancelado"];
 
+/**
+ * Estados en los que el reloj de la entrega NO corre: los que ya salieron del
+ * tablero y los PAUSADOS. Un proyecto en pausa sigue en el tablero, pero nadie
+ * lo está trabajando a propósito: contarlo como atrasado era ruido puro. Cuando
+ * se encontró (13-dic-2026), los 5 "atrasados" del aviso de las 9 am estaban
+ * todos pausados, uno desde hacía 104 días.
+ */
+export const SIN_RELOJ = [...FUERA_TABLERO, "pausado"];
+
 export const hoyISO = (): string => new Date().toISOString().slice(0, 10);
 
 const diasEntre = (desde: string, hasta: string) =>
   Math.round((new Date(hasta + "T12:00:00").getTime() - new Date(desde + "T12:00:00").getTime()) / 86400000);
 
-/** Se pasó de la fecha comprometida y sigue abierto. */
+/** Se pasó de la fecha comprometida y se está trabajando (ni cerrado ni en pausa). */
 export function estaAtrasado(fecha: string | null, estado: string, hoy = hoyISO()): boolean {
-  return !!fecha && fecha < hoy && !FUERA_TABLERO.includes(estado);
+  return !!fecha && fecha < hoy && !SIN_RELOJ.includes(estado);
 }
 
 /** Vence exactamente mañana (el aviso con un día de anticipación). */
 export function venceManana(fecha: string | null, estado: string, hoy = hoyISO()): boolean {
-  if (!fecha || FUERA_TABLERO.includes(estado)) return false;
+  if (!fecha || SIN_RELOJ.includes(estado)) return false;
   return diasEntre(hoy, fecha) === 1;
 }
 
