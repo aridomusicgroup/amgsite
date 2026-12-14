@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { CircleHelp } from "lucide-react";
 import type { DatosHoy, DiaPersona } from "@/lib/hoy-data";
 import { TuDia, diaLargo } from "./TuDia";
 import { RadarHoy } from "./RadarHoy";
+import { TutorialHoy, useTutorialHoy } from "./TutorialHoy";
 
 type Vista = "yo" | "equipo";
 
@@ -46,6 +48,7 @@ function unirConY(xs: string[]): string {
 export function HoyPanel({ datos }: { datos: DatosHoy }) {
   // Sin ficha en el equipo no hay "mi día": se abre directo en Equipo.
   const [vista, setVista] = useState<Vista>(datos.yo ? "yo" : "equipo");
+  const tutorial = useTutorialHoy();
   const fecha = diaLargo(datos.hoy);
   const titulo = fecha.charAt(0).toUpperCase() + fecha.slice(1);
 
@@ -70,11 +73,23 @@ export function HoyPanel({ datos }: { datos: DatosHoy }) {
           <p className="text-[13px] text-white/45">{titulo}{datos.yo ? ` · ${datos.yo.nombre}` : ""}</p>
           <h1 className="font-coolvetica text-3xl">Hoy</h1>
         </div>
-        <div className="flex rounded-full border border-white/10 p-0.5" role="group" aria-label="Ver mi día o el del equipo">
-          {boton("yo", "Yo", !datos.yo)}
-          {boton("equipo", "Equipo")}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={tutorial.abrir}
+            className="flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[13px] text-white/50 hover:text-white"
+          >
+            <CircleHelp size={15} aria-hidden />
+            Cómo se usa
+          </button>
+          <div className="flex rounded-full border border-white/10 p-0.5" role="group" aria-label="Ver mi día o el del equipo">
+            {boton("yo", "Yo", !datos.yo)}
+            {boton("equipo", "Equipo")}
+          </div>
         </div>
       </header>
+
+      {tutorial.abierto && <TutorialHoy onCerrar={tutorial.cerrar} />}
 
       {datos.fallas.length > 0 && (
         <p role="status" className="mb-5 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] px-4 py-3 text-[13px] text-amber-300">
