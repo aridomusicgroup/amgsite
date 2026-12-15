@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { pushAEmails } from "@/lib/push";
 import { recordatorioTareaEmail } from "@/lib/emails";
 import { fechaLarga } from "@/lib/recordatorios";
+import { procesarAccionesWidget } from "@/lib/widget-acciones";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -53,6 +54,10 @@ export async function GET(req: NextRequest) {
   try {
     if (await activarBeatsConAudio(sb)) revalidateTag("catalog", { expire: 0 });
   } catch (e) { console.error("beats sin audio:", e); }
+
+  // De paso también: lo que se palomeó desde el widget del iPhone (queda en
+  // cola en `widget_acciones`) se palomea aquí con el código del tablero.
+  try { await procesarAccionesWidget(sb); } catch (e) { console.error("widget-acciones:", e); }
 
   // `puesto_por` llegó después que la tabla. Si todavía no se corre el SQL, se
   // pide sin esa columna en vez de tronar: dejar a todo el equipo sin
