@@ -133,31 +133,31 @@ export function PasosDelTema({ tarea, onAbrir, chico = false, abiertoAlInicio = 
  * El día de un paso dentro de la ventana del tema: chiquito para que quepa en
  * el renglón a 375px. Sin día es un calendario tenue; con día, la fecha. El
  * selector nativo trae "Borrar" para quitarlo.
+ *
+ * El campo de fecha VA ENCIMA del dibujito (transparente), así el clic cae
+ * directo en él: abrirlo desde un botón con showPicker() no funcionaba en
+ * todos lados (15-dic, en el panel no abría). Su flechita de calendario se
+ * estira a todo el recuadro para que cualquier punto lo abra en Chrome/Edge.
  */
 export function DiaDelPaso({ fecha, hecho, titulo, onCambiar }: {
   fecha: string | null; hecho: boolean; titulo: string; onCambiar: (fecha: string | null) => void;
 }) {
-  const ref = useRef<HTMLInputElement>(null);
   const tono = tonoFecha(fecha, hecho, hoyLocal());
-  const abrir = () => {
-    const el = ref.current;
-    if (!el) return;
-    try { el.showPicker(); } catch { el.focus(); el.click(); }
-  };
   const corto = fecha ? new Date(fecha + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "short" }).replace(".", "") : null;
+  const color = fecha ? `border-white/15 ${tono === "normal" ? "text-white/70" : tono ? COLOR_FECHA[tono] : ""}` : "border-dashed border-white/15 text-white/30 group-hover/dia:text-white/60";
   return (
-    <span className="relative shrink-0">
-      <button type="button" onClick={abrir}
-        aria-label={fecha ? `Día de ${titulo}: ${fechaPaso(fecha)}. Cambiar` : `Ponerle día a ${titulo}`}
-        title={fecha ? "Cambiar el día (sale en Hoy y en el calendario)" : "Ponerle día (sale en Hoy y en el calendario)"}
-        className={`flex h-[26px] items-center gap-1 rounded-md border px-1.5 text-xs tabular-nums transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-white/40 ${
-          fecha ? `border-white/15 ${tono ? COLOR_FECHA[tono] : ""} ${tono === "normal" ? "text-white/70" : ""}` : "border-dashed border-white/15 text-white/30 hover:text-white/60"}`}>
-        <CalendarDays size={12} aria-hidden />
+    <span className="group/dia relative inline-flex shrink-0 rounded-md focus-within:ring-1 focus-within:ring-white/40"
+      title={fecha ? "Cambiar el día (sale en Hoy y en el calendario)" : "Ponerle día (sale en Hoy y en el calendario)"}>
+      <span aria-hidden className={`flex h-[26px] items-center gap-1 rounded-md border px-1.5 text-xs tabular-nums transition-colors ${color}`}>
+        <CalendarDays size={12} />
         {corto && <span>{corto}</span>}
-      </button>
-      <input ref={ref} type="date" tabIndex={-1} aria-hidden value={fecha ?? ""}
+      </span>
+      <input type="date" value={fecha ?? ""}
+        aria-label={fecha ? `Día de ${titulo}: ${fechaPaso(fecha)}` : `Ponerle día a ${titulo}`}
         onChange={(e) => onCambiar(e.target.value || null)}
-        className="pointer-events-none absolute inset-0 h-full w-full opacity-0" />
+        // Por si el navegador no lo abre solo al tocar el campo (Firefox de escritorio).
+        onClick={(e) => { try { e.currentTarget.showPicker(); } catch { /* ya abierto o no se puede: el nativo se encarga */ } }}
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full [&::-webkit-calendar-picker-indicator]:cursor-pointer" />
     </span>
   );
 }
