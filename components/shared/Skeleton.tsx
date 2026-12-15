@@ -14,7 +14,11 @@ import type { ReactNode } from "react";
  * El latido (`animate-pulse`) se apaga con `prefers-reduced-motion`.
  */
 
-const BLOQUE = "rounded-md bg-white/[0.07] animate-pulse motion-reduce:animate-none";
+const BLOQUE = "bg-white/[0.07] animate-pulse motion-reduce:animate-none";
+// Redondeo por defecto. Va aparte porque dos clases `rounded-*` juntas no se
+// pisan por orden de escritura: `rounded-md` le ganaba a `rounded-full` y los
+// círculos y píldoras salían cuadrados.
+const TRAE_REDONDEO = /(^|\s)rounded(-|\s|$)/;
 const TARJETA = "rounded-2xl border border-white/8 bg-white/[0.03]";
 
 // Anchos variados para que varias píldoras seguidas no parezcan una regla.
@@ -22,9 +26,10 @@ const ANCHOS_CHIP = ["w-16", "w-24", "w-20", "w-28", "w-20", "w-24", "w-16"];
 // Alturas de barra (en %) de una gráfica de barras inventada.
 const ALTURAS_BARRA = ["h-[35%]", "h-[60%]", "h-[45%]", "h-[80%]", "h-[55%]", "h-[70%]", "h-[40%]", "h-[90%]", "h-[65%]", "h-[50%]", "h-[75%]", "h-[58%]"];
 
-/** Un bloque gris que respira. Dale el tamaño con `className`. */
+/** Un bloque gris que respira. Dale el tamaño (y si quieres, el redondeo) con `className`. */
 export function Sk({ className = "" }: { className?: string }) {
-  return <div aria-hidden className={`${BLOQUE} ${className}`} />;
+  const redondeo = TRAE_REDONDEO.test(className) ? "" : "rounded-md ";
+  return <div aria-hidden className={`${redondeo}${BLOQUE} ${className}`} />;
 }
 
 /** Envoltura de toda pantalla de carga: avisa a los lectores de pantalla. */

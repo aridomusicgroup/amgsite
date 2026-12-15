@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import PanelLoading from "@/app/admin/(panel)/loading";
+import HoyLoading from "@/app/admin/(panel)/hoy/loading";
 import DashboardLoading from "@/app/admin/(panel)/(inicio)/loading";
 import FinanzasLoading from "@/app/admin/(panel)/finanzas/loading";
 import ClientesLoading from "@/app/admin/(panel)/clientes/loading";
@@ -10,10 +11,11 @@ import PedidoLoading from "@/app/cuenta/pedido/[id]/loading";
 /**
  * Banco de pruebas de las pantallas de carga (`loading.tsx`): sin sesión ni
  * datos, para revisarlas en escritorio, a 375px y en modo claro.
- * `?ver=dashboard|panel|finanzas|clientes|produccion|cuenta|pedido` y `&claro=1`.
+ * `?ver=hoy|dashboard|panel|finanzas|clientes|produccion|cuenta|pedido` y `&claro=1`.
  * En producción no existe.
  */
 const VISTAS = {
+  hoy: { label: "Hoy", Vista: HoyLoading, panel: true },
   dashboard: { label: "Dashboard", Vista: DashboardLoading, panel: true },
   panel: { label: "Genérica del panel", Vista: PanelLoading, panel: true },
   finanzas: { label: "Finanzas", Vista: FinanzasLoading, panel: true },
