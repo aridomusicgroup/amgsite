@@ -27,7 +27,10 @@ const PROYECTOS = REPARTO.flatMap(([estado, n]) => Array.from({ length: n }, (_,
 
 export function TableroHarness() {
   return (
-    <div className="min-h-screen bg-lgb-dark text-white p-4">
+    // Mismo margen que el <main> del panel (p-5 / pb-32 en celular) para que lo
+    // que se pruebe aquí sea lo que se ve allá.
+    <div className="min-h-screen bg-lgb-black text-white p-5 sm:p-8 pb-32">
+      <h1 className="font-coolvetica text-3xl mb-6">Producción</h1>
       <ProduccionBoard proyectos={PROYECTOS} equipo={[]} clientes={[]} ventas={[]} isAdmin={false} />
       <p id="pie" className="mt-4 text-white/40 text-xs">— fin de la página —</p>
     </div>
