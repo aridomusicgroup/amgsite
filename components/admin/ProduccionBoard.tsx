@@ -27,6 +27,7 @@ import { useDestacar } from "@/lib/useDestacar";
 import { diag } from "@/lib/diag";
 import { atenderRespuesta } from "@/lib/entrega-cliente";
 import { EntregaEstado } from "@/components/admin/entrega/EntregaEstado";
+import { useAlturaColumnaActiva } from "@/components/admin/useAlturaColumnaActiva";
 
 const peso = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
 const hoy = () => new Date().toISOString().slice(0, 10);
@@ -237,6 +238,11 @@ export function ProduccionBoard({ proyectos, equipo, clientes, ventas, isAdmin, 
       (PRIOR_ORDER[a.prioridad] ?? 1) - (PRIOR_ORDER[b.prioridad] ?? 1) ||
       (a.fecha_entrega ?? "9999").localeCompare(b.fecha_entrega ?? "9999"));
 
+  // Con el dedo, el tablero mide lo que la columna que tienes enfrente: no se
+  // puede bajar por el hueco que deja una columna más larga de al lado.
+  const boardRef = useRef<HTMLDivElement>(null);
+  const alturaTablero = useAlturaColumnaActiva(boardRef, `${vista}|${cols.join()}|${listaVista.map((p) => p.id + p.estado).join()}`);
+
   const chip = (active: boolean) =>
     `px-3 py-1.5 rounded-full text-xs transition-colors ${active ? "bg-lgb-red text-white" : "bg-white/5 text-white/50 hover:text-white"}`;
 
@@ -297,7 +303,11 @@ export function ProduccionBoard({ proyectos, equipo, clientes, ventas, isAdmin, 
         // = un estado, y snap-always evita que un deslizón fuerte se brinque
         // varias. Con ratón se deja libre, porque ahí se arrastran tarjetas
         // entre columnas y el imán pelearía con el auto-scroll del arrastre.
-        <div className="flex gap-3 overflow-x-auto pb-3 overscroll-x-contain pointer-coarse:snap-x pointer-coarse:snap-mandatory">
+        // Y el alto sigue a la columna imantada (useAlturaColumnaActiva): las
+        // columnas miden su propio contenido (items-start) y lo que sobre de
+        // las vecinas se recorta, con una transición suave al cambiar.
+        <div ref={boardRef} style={alturaTablero ? { height: alturaTablero } : undefined}
+          className="flex gap-3 overflow-x-auto pb-3 overscroll-x-contain pointer-coarse:snap-x pointer-coarse:snap-mandatory pointer-coarse:items-start pointer-coarse:overflow-y-hidden pointer-coarse:transition-[height] pointer-coarse:duration-300 pointer-coarse:ease-out">
           {cols.map((estado) => {
             const items = ordenarCol(listaVista.filter((p) => p.estado === estado));
             return (
