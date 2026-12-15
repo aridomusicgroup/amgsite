@@ -1,6 +1,8 @@
 @import "tailwindcss";
 /* Animación por icono del menú del panel (ver nav-icon-anim.ts). */
 @import "../components/admin/nav-iconos.css";
+/* Easter egg del logo del menú: clics rápidos al logo (ver LogoArido.tsx). */
+@import "../components/admin/logo-arido.css";
 
 /* ── Dark mode via class ── */
 @custom-variant dark (&:where(.dark, .dark *));

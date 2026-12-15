@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { LogOut, Bot, ExternalLink, ChevronRight } from "lucide-react";
 import { MODULES, GRUPOS, GRUPO_LABEL, type Grupo } from "@/lib/modules";
@@ -15,6 +14,7 @@ import { CarpetaLanzador } from "./entrega/CarpetaLanzador";
 import { PagoMusicoLanzador } from "./PagoMusicoLanzador";
 import { PrevioClienteLanzador } from "./PrevioClienteLanzador";
 import { IndicadorRender } from "./IndicadorRender";
+import { LogoArido } from "./LogoArido";
 import { toast } from "@/lib/toast";
 import type { RendersEnCurso } from "@/lib/render-jobs";
 
@@ -62,11 +62,13 @@ function inicialesDe(nombre: string | null | undefined, email: string): string {
   return ((partes[0]?.[0] ?? "") + (partes[1]?.[0] ?? "")).toUpperCase() || base[0].toUpperCase();
 }
 
-export function AdminNav({ email, nombre, foto, modules, order, colapsado, renders }: {
+export function AdminNav({ email, nombre, foto, modules, order, colapsado, renders, logo }: {
   email: string; nombre?: string | null; foto?: string | null;
   modules: string[]; order?: string[] | null; colapsado?: string[] | null;
   /** Lo calcula el layout; se pone al día solo con el tiempo real de `render_jobs`. */
   renders?: RendersEnCurso | null;
+  /** Versión del logo que dejó puesta este navegador (cookie, ver LogoArido). */
+  logo?: number;
 }) {
   const pathname = usePathname();
 
@@ -211,21 +213,9 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
       {/* Sidebar desktop */}
       <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-60 bg-lgb-dark border-r border-white/5 flex-col p-4">
         <div className="px-2 py-3 mb-4 shrink-0">
-          <Image
-            src="/logos/arido-blanco.png"
-            alt="ARIDO"
-            width={120}
-            height={40}
-            className="h-9 w-auto object-contain light:hidden"
-          />
-          <Image
-            src="/logos/arido-color.png"
-            alt="ARIDO"
-            width={120}
-            height={40}
-            className="h-9 w-auto object-contain hidden light:block"
-          />
-          <p className="text-white/30 text-[10px] mt-2 tracking-widest uppercase">
+          {/* Tiene truco: ver LogoArido. */}
+          <LogoArido inicial={logo ?? 0} />
+          <p className="text-white/30 text-[10px] mt-2 tracking-widest uppercase select-none">
             Panel de control
           </p>
         </div>

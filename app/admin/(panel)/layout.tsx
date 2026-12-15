@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { LOGO_COOKIE, leerLogoGuardado } from "@/lib/logo-versiones";
 import { getSession, getUserPrefs } from "@/lib/supabase/auth-server";
 import { effectiveModules } from "@/lib/modules";
 import { getPerfil } from "@/lib/usuarios";
@@ -36,13 +38,16 @@ export default async function PanelLayout({
   ]);
   const modules = effectiveModules(session.role, prefs?.modules_extra);
   const light = prefs?.theme === "light";
+  // La versión del logo que dejó el easter egg: leída aquí para que el primer
+  // pintado ya sea la buena y no se vea el logo de siempre medio segundo.
+  const logo = leerLogoGuardado((await cookies()).get(LOGO_COOKIE)?.value);
 
   return (
     <div className={`min-h-screen ${light ? "panel-light" : ""} bg-lgb-black text-white flex flex-col md:flex-row`}>
       <PrefsApplier fontSize={prefs?.font_size ?? "md"} />
       <NotificacionRouter />
       <DiagnosticoScroll />
-      <AdminNav email={session.email} nombre={perfil.nombre} foto={perfil.foto_url} modules={modules} order={prefs?.module_order ?? null} colapsado={prefs?.nav_colapsado ?? null} renders={modules.includes("/admin/dev-logs") ? renders : null} />
+      <AdminNav email={session.email} nombre={perfil.nombre} foto={perfil.foto_url} modules={modules} order={prefs?.module_order ?? null} colapsado={prefs?.nav_colapsado ?? null} renders={modules.includes("/admin/dev-logs") ? renders : null} logo={logo} />
       <main className="flex-1 min-w-0 md:ml-60 p-5 sm:p-8 pb-32 md:pb-8">
         <CatalogoProvider catalogo={catalogo}>{children}</CatalogoProvider>
       </main>
