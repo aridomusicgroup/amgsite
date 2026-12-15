@@ -75,6 +75,17 @@ async function carpetaMusicos(sb: SB, asig: Asig): Promise<{ ok: true; destino: 
 }
 
 /**
+ * A Charly lo graba Diego guerra: su portal es de consulta y sus pistas las sube
+ * Diego desde el suyo. El portal ni le enseña el botón; esto cierra la puerta
+ * también para el código de REAPER o una llamada a mano.
+ */
+function soloConsulta(musico: { grabadoPor: { nombre: string } | null }): RespuestaSubida | null {
+  return musico.grabadoPor
+    ? falla(`Tus pistas las sube ${musico.grabadoPor.nombre}, que es quien te graba.`, 403)
+    : null;
+}
+
+/**
  * Abre la subida de UN archivo del músico a la carpeta MUSICOS de su proyecto.
  *
  * Antes esta ruta se llamaba `drive-token` y le prestaba al músico el token de la
@@ -92,6 +103,8 @@ export async function abrirSubidaMusico(d: {
   // Que siga teniendo portal, no sólo que traiga cookie o código.
   const musico = await getMusico(d.musicoId);
   if (!musico) return falla("No autorizado", 401);
+  const bloqueo = soloConsulta(musico);
+  if (bloqueo) return bloqueo;
 
   if (!rateLimit(`musesion:${d.musicoId}`, 30, 10 * 60_000)) {
     return falla("Demasiadas subidas seguidas. Espera unos minutos.", 429);
@@ -149,6 +162,8 @@ export async function confirmarSubidaMusico(d: {
 }): Promise<RespuestaSubida> {
   const musico = await getMusico(d.musicoId);
   if (!musico) return falla("No autorizado", 401);
+  const bloqueo = soloConsulta(musico);
+  if (bloqueo) return bloqueo;
 
   if (!rateLimit(`musubida:${d.musicoId}`, 30, 10 * 60_000)) {
     return falla("Demasiadas subidas seguidas. Espera unos minutos.", 429);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Plus, Trash2, Pencil, Check, X, KeyRound, Send, Star } from "lucide-react";
+import { Loader2, Plus, Trash2, Pencil, Check, X, KeyRound, Send, Star, Mic } from "lucide-react";
 import { toast } from "@/lib/toast";
 
 interface Musico {
@@ -16,6 +16,11 @@ interface Musico {
   portal_activo?: boolean;
   /** El que va por defecto en su instrumento cuando hay más de uno. */
   titular?: boolean;
+  /**
+   * Quién lo graba y sube sus pistas (a Charly, Diego guerra). Asignarlo a
+   * una grabación asigna también a ese otro, y su portal queda de consulta.
+   */
+  grabado_por?: string | null;
 }
 
 const peso = (n: number) => `$${Math.round(n).toLocaleString("es-MX")}`;
@@ -30,7 +35,7 @@ export function MusicosSection() {
   const [busy, setBusy] = useState(false);
   const [nuevo, setNuevo] = useState({ nombre: "", instrumentos: "", tarifa: "", email: "", telefono: "" });
   const [editId, setEditId] = useState<string | null>(null);
-  const [ef, setEf] = useState({ nombre: "", instrumentos: "", tarifa: "", email: "", telefono: "" });
+  const [ef, setEf] = useState({ nombre: "", instrumentos: "", tarifa: "", email: "", telefono: "", grabado_por: "" });
 
   const inp = "bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-sm text-white placeholder-white/30 focus:outline-none focus:ring-2 focus:ring-lgb-red";
 
@@ -61,14 +66,18 @@ export function MusicosSection() {
 
   const abrirEdit = (m: Musico) => {
     setEditId(m.id);
-    setEf({ nombre: m.nombre, instrumentos: m.instrumentos.join(", "), tarifa: String(m.tarifa || ""), email: m.email ?? "", telefono: m.telefono ?? "" });
+    setEf({ nombre: m.nombre, instrumentos: m.instrumentos.join(", "), tarifa: String(m.tarifa || ""), email: m.email ?? "", telefono: m.telefono ?? "", grabado_por: m.grabado_por ?? "" });
   };
   const guardarEdit = async (id: string) => {
     setBusy(true);
     try {
+      // `grabado_por` sólo viaja si la columna existe (si el GET la trajo): sin
+      // la migración, mandarlo haría fallar el guardado de lo demás.
+      const conGrabador = musicos?.some((x) => "grabado_por" in x);
+      const { grabado_por, ...resto } = ef;
       const r = await fetch("/api/admin/musicos", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, ...ef }),
+        body: JSON.stringify({ id, ...resto, ...(conGrabador ? { grabado_por: grabado_por || null } : {}) }),
       });
       if (r.ok) { setEditId(null); await cargar(); toast("✓ Guardado"); }
       else { const d = await r.json(); toast(d.error || "No se pudo guardar"); }
@@ -173,6 +182,19 @@ export function MusicosSection() {
                   <input type="number" step="any" value={ef.tarifa} onChange={(e) => setEf((s) => ({ ...s, tarifa: e.target.value }))} placeholder="Tarifa" className={`${inp} w-24`} />
                   <input type="email" value={ef.email} onChange={(e) => setEf((s) => ({ ...s, email: e.target.value }))} placeholder="correo@ejemplo.com" className={`${inp} flex-1 min-w-[160px]`} />
                   <input type="tel" value={ef.telefono} onChange={(e) => setEf((s) => ({ ...s, telefono: e.target.value }))} placeholder="Teléfono" className={`${inp} w-36`} />
+                  {"grabado_por" in m && (
+                    <label className="flex flex-col gap-0.5 text-[11px] text-white/45">
+                      Lo graba
+                      <select value={ef.grabado_por} onChange={(e) => setEf((s) => ({ ...s, grabado_por: e.target.value }))}
+                        title="Si otro lo graba y sube sus pistas (ej. a Charly lo graba Diego). Al asignarlo, ese otro entra solo; su portal queda de consulta."
+                        className={`${inp} w-40`}>
+                        <option value="">Él mismo</option>
+                        {musicos.filter((x) => x.id !== m.id && x.activo && !x.grabado_por).map((x) => (
+                          <option key={x.id} value={x.id}>{x.nombre}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <button onClick={() => guardarEdit(m.id)} disabled={busy} className="flex items-center gap-1 bg-lgb-red text-white px-2.5 py-1.5 rounded-lg text-xs font-medium disabled:opacity-50">
                     {busy ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Guardar
                   </button>
@@ -189,6 +211,18 @@ export function MusicosSection() {
                   {m.tarifa > 0 && <span className="text-white/40 text-xs">· {peso(m.tarifa)}</span>}
                   {m.email && <span className="text-white/40 text-xs truncate">· {m.email}</span>}
                   {m.telefono && <span className="text-white/40 text-xs">· {m.telefono}</span>}
+                  {(() => {
+                    // Quién graba a quién: a Charly lo graba Diego.
+                    const loGraba = m.grabado_por ? musicos.find((x) => x.id === m.grabado_por) : null;
+                    const graba = musicos.filter((x) => x.grabado_por === m.id);
+                    const chip = "flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-full bg-white/5 text-white/55";
+                    return (
+                      <>
+                        {loGraba && <span className={chip}><Mic size={10} /> Lo graba {loGraba.nombre}</span>}
+                        {graba.length > 0 && <span className={chip}><Mic size={10} /> Graba a {graba.map((x) => x.nombre).join(", ")}</span>}
+                      </>
+                    );
+                  })()}
                   <div className="ml-auto flex items-center gap-1">
                     <button
                       onClick={() => toggleTitular(m)}

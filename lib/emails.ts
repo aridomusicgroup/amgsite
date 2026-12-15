@@ -484,7 +484,18 @@ export function asignacionMusicoEmail(d: {
   instrumento: string;
   nota: string | null;
   enlace: string;
+  /** A este músico lo graba otro (a Charly, Diego guerra): él no sube nada. */
+  teGraba?: string | null;
+  /** Este músico graba a otro (Diego graba a Charly). */
+  grabasA?: string | null;
 }): { subject: string; html: string } {
+  const primer = (n: string) => escHtml(n.split(" ")[0]);
+  const intro = d.grabasA
+    ? `${primer(d.nombre)}, te toca grabar a <b style="color:#fff;">${escHtml(d.grabasA)}</b> en <b style="color:#fff;">${escHtml(d.instrumento)}</b> para <b style="color:#fff;">${escHtml(d.cancion)}</b>.`
+    : `${primer(d.nombre)}, te asignamos <b style="color:#fff;">${escHtml(d.instrumento)}</b> en <b style="color:#fff;">${escHtml(d.cancion)}</b>.`;
+  const pie = d.teGraba
+    ? `Ahí escuchas la referencia y ves tempo y tonalidad. Te graba <b style="color:#999;">${escHtml(d.teGraba)}</b>: él sube tus pistas. No necesitas contraseña — con este enlace entras directo. Dura una semana.`
+    : "Ahí escuchas la referencia y subes tu grabación. No necesitas contraseña — con este enlace entras directo. Dura una semana.";
   const indicaciones = d.nota
     ? `<table width="100%" cellpadding="0" cellspacing="0" style="background:#141414;border:1px solid #222;border-radius:14px;margin-bottom:16px;">
         <tr><td style="padding:14px 16px;">
@@ -496,12 +507,15 @@ export function asignacionMusicoEmail(d: {
   const content = `
     <tr><td>
       <h1 style="color:#fff;font-size:24px;margin:0 0 6px;">Te toca grabar 🎺</h1>
-      <p style="color:#999;font-size:14px;margin:0 0 16px;">${escHtml(d.nombre.split(" ")[0])}, te asignamos <b style="color:#fff;">${escHtml(d.instrumento)}</b> en <b style="color:#fff;">${escHtml(d.cancion)}</b>.</p>
+      <p style="color:#999;font-size:14px;margin:0 0 16px;">${intro}</p>
       ${indicaciones}
       <a href="${d.enlace}" style="display:block;background:#c42f42;color:#fff;text-decoration:none;text-align:center;padding:14px;border-radius:30px;font-size:15px;font-weight:bold;">Abrir mi portal</a>
-      <p style="color:#666;font-size:12px;margin:14px 0 0;">Ahí escuchas la referencia y subes tu grabación. No necesitas contraseña — con este enlace entras directo. Dura una semana.</p>
+      <p style="color:#666;font-size:12px;margin:14px 0 0;">${pie}</p>
     </td></tr>`;
-  return { subject: `🎺 Te toca ${d.instrumento} en ${d.cancion}`, html: wrap(content) };
+  const subject = d.grabasA
+    ? `🎙️ Grabas a ${d.grabasA} · ${d.instrumento} en ${d.cancion}`
+    : `🎺 Te toca ${d.instrumento} en ${d.cancion}`;
+  return { subject, html: wrap(content) };
 }
 
 /**

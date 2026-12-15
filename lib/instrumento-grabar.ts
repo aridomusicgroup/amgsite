@@ -91,3 +91,22 @@ export function otrosTemasCon(
     && t.subtareas.some((s) => mismoInstrumento(instrumentoParaMusico(s.titulo), instrumento))
     && !asignaciones.some((a) => a.tarea_id === t.id && a.musico_id === musicoId));
 }
+
+/**
+ * ¿Ya quedó grabado ese instrumento?
+ *
+ * En un proyecto normal lo dice la tarea "Grabar X" de la asignación. En un
+ * tema de EP la asignación cuelga del TEMA, que sigue abierto hasta que se
+ * mezcla: ahí lo dice su subtarea "Grabar X". Sin subtarea que case (se
+ * renombró o se borró) manda el tema. Sin tarea, no hay de dónde saberlo.
+ */
+export function grabacionHecha(
+  tarea: { hecho: boolean; es_cancion?: boolean | null } | null,
+  subtareas: readonly { titulo: string; hecho: boolean }[],
+  instrumento: string,
+): boolean {
+  if (!tarea) return false;
+  if (!tarea.es_cancion) return Boolean(tarea.hecho);
+  const suya = subtareas.find((s) => mismoInstrumento(instrumentoParaMusico(s.titulo), instrumento));
+  return Boolean(suya ? suya.hecho : tarea.hecho);
+}

@@ -57,27 +57,96 @@ export async function asignarEnPortal(
 ): Promise<boolean> {
   try {
     const tarea = tareaId ?? (await tareaDeInstrumento(sb, proyectoId, instrumento));
-    const base = () => sb.from("musico_asignaciones").select("id")
-      .eq("musico_id", musicoId).eq("proyecto_id", proyectoId);
-
-    const { data: ya } = await (tarea ? base().eq("tarea_id", tarea) : base().is("tarea_id", null)).maybeSingle();
-    if (ya) return true;   // ya lo tenía: no es error
-
-    if (tarea) {
-      const { data: suelta } = await base().is("tarea_id", null).maybeSingle();
-      if (suelta) {
-        const { error } = await sb.from("musico_asignaciones").update({ tarea_id: tarea }).eq("id", suelta.id);
-        return !error;
-      }
-    }
-
-    const { error } = await sb.from("musico_asignaciones").insert({
-      musico_id: musicoId, proyecto_id: proyectoId, tarea_id: tarea,
-      instrumento, nota, creado_por: actor,
-    });
-    return !error;
+    const r = await asignarUno(sb, proyectoId, tarea, musicoId, instrumento, actor, nota);
+    if (r === "error") return false;
+    // A Charly lo graba Diego: donde va Charly, va Diego (best-effort).
+    await asignarGrabador(sb, { proyectoId, tareas: [tarea], musicoId, instrumento, actor });
+    return true;
   } catch {
     return false;
+  }
+}
+
+/** Una asignación, sin duplicar. "ya" = ya la tenía (o se colgó una suelta que tenía). */
+async function asignarUno(
+  sb: SB, proyectoId: string, tarea: string | null, musicoId: string,
+  instrumento: string, actor: string, nota: string | null,
+): Promise<"nueva" | "ya" | "error"> {
+  const base = () => sb.from("musico_asignaciones").select("id")
+    .eq("musico_id", musicoId).eq("proyecto_id", proyectoId);
+
+  const { data: ya } = await (tarea ? base().eq("tarea_id", tarea) : base().is("tarea_id", null)).maybeSingle();
+  if (ya) return "ya";   // ya lo tenía: no es error
+
+  if (tarea) {
+    const { data: suelta } = await base().is("tarea_id", null).maybeSingle();
+    if (suelta) {
+      const { error } = await sb.from("musico_asignaciones").update({ tarea_id: tarea }).eq("id", suelta.id);
+      return error ? "error" : "ya";
+    }
+  }
+
+  const { error } = await sb.from("musico_asignaciones").insert({
+    musico_id: musicoId, proyecto_id: proyectoId, tarea_id: tarea,
+    instrumento, nota, creado_por: actor,
+  });
+  return error ? "error" : "nueva";
+}
+
+export interface Grabador {
+  id: string;
+  nombre: string;
+  email: string | null;
+  portalActivo: boolean;
+}
+
+/**
+ * Quién graba a este músico (`musicos.grabado_por`), si sigue activo.
+ *
+ * A Charly —toca el trombón— lo graba y lo sube Diego guerra, que es productor.
+ * null si nadie lo graba, o si la columna todavía no existe.
+ */
+export async function grabadorDe(sb: SB, musicoId: string): Promise<Grabador | null> {
+  try {
+    const { data: m, error } = await sb.from("musicos").select("grabado_por").eq("id", musicoId).maybeSingle();
+    if (error || !m?.grabado_por || m.grabado_por === musicoId) return null;
+    const { data: g } = await sb.from("musicos")
+      .select("id, nombre, email, activo, portal_activo").eq("id", m.grabado_por).maybeSingle();
+    if (!g || !g.activo) return null;
+    return {
+      id: g.id as string,
+      nombre: String(g.nombre ?? ""),
+      email: (g.email as string | null) ?? null,
+      portalActivo: Boolean(g.portal_activo),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Donde se asigna a un músico que graba otro, se asigna también a quien lo graba,
+ * en las mismas tareas y con el mismo instrumento (es lo que sube: así casa con
+ * "Grabar Trombón", sus canales y la subtarea del tema).
+ *
+ * Antes a Diego se le agregaba a mano en cada trombón de Charly. No sigue la
+ * cadena (sólo un nivel) y nunca lanza: la asignación de Charly ya quedó.
+ * Devuelve al grabador y en cuántas tareas quedó NUEVO, para avisarle sólo de eso.
+ */
+export async function asignarGrabador(
+  sb: SB,
+  d: { proyectoId: string; tareas: (string | null)[]; musicoId: string; instrumento: string; actor: string },
+): Promise<{ grabador: Grabador; nuevas: number } | null> {
+  try {
+    const g = await grabadorDe(sb, d.musicoId);
+    if (!g) return null;
+    let nuevas = 0;
+    for (const t of new Set(d.tareas)) {
+      if ((await asignarUno(sb, d.proyectoId, t, g.id, d.instrumento, d.actor, null)) === "nueva") nuevas++;
+    }
+    return { grabador: g, nuevas };
+  } catch {
+    return null;
   }
 }
 
@@ -149,7 +218,14 @@ export async function cambiarMusicoDeVenta(
         const { error } = dup
           ? await sb.from("musico_asignaciones").delete().eq("id", r.id)
           : await sb.from("musico_asignaciones").update({ musico_id: nuevoId, instrumento: instrumento || r.instrumento }).eq("id", r.id);
-        if (!error) out.movidas++;
+        if (!error) {
+          out.movidas++;
+          // Si al nuevo lo graba alguien (Charly → Diego), ese alguien va también.
+          await asignarGrabador(sb, {
+            proyectoId: p.id, tareas: [r.tarea_id], musicoId: nuevoId,
+            instrumento: instrumento || String(r.instrumento ?? ""), actor,
+          });
+        }
       }
     }
   } catch {

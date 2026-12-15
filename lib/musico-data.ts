@@ -3,6 +3,8 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import {
   archivoDeReferencia, elegirReferencia, proyectoReaperDe, type ArchivoDeRender, type FilaReferencia,
 } from "@/lib/musico-referencia";
+import { grabacionHecha } from "@/lib/instrumento-grabar";
+import { quedaEnPortal } from "@/lib/musico-visible";
 
 /**
  * Lo que ve un músico externo en /musico.
@@ -19,6 +21,11 @@ export interface MusicoSesion {
   nombre: string;
   email: string | null;
   instrumentos: string[];
+  /**
+   * Quién lo graba y sube sus pistas (a Charly, Diego guerra), o null.
+   * Con alguien aquí su portal es de consulta: ve qué le toca, no sube.
+   */
+  grabadoPor: { id: string; nombre: string } | null;
 }
 
 export interface ArchivoMusico {
@@ -49,6 +56,7 @@ export interface AsignacionMusico {
   /** Título de la tarea, ej. "Grabar Charchetas". */
   tarea: string | null;
   fechaLimite: string | null;
+  /** Si SU instrumento ya quedó grabado: la tarea "Grabar X" o, en un EP, la subtarea del tema. */
   hecha: boolean;
   /** Enlace del previo de referencia que ya se le mandó, si hay. */
   referencia: string | null;
@@ -84,9 +92,13 @@ export interface AsignacionMusico {
   tonalidad: string | null;
   compas: string | null;
   archivos: ArchivoMusico[];
+  /** A quién graba en esta canción (Diego graba a Charly). Vacío si graba lo suyo. */
+  grabasA: string[];
 }
 
 const ESTADOS_CERRADOS = ["cerrado", "cancelado"];
+
+type Fila = Record<string, unknown>;
 
 /**
  * El músico de la sesión, o null.
@@ -98,24 +110,30 @@ const ESTADOS_CERRADOS = ["cerrado", "cancelado"];
 export const getMusico = cache(async (musicoId: string): Promise<MusicoSesion | null> => {
   try {
     const sb = supabaseAdmin();
-    const { data } = await sb
-      .from("musicos")
-      .select("id, nombre, email, instrumentos, activo, portal_activo")
-      .eq("id", musicoId)
-      .maybeSingle();
+    // `grabado_por` es columna nueva: sin ella, el portal sigue como antes.
+    const COLS = "id, nombre, email, instrumentos, activo, portal_activo";
+    const completo = await sb.from("musicos").select(`${COLS}, grabado_por`).eq("id", musicoId).maybeSingle();
+    const data = (completo.error
+      ? (await sb.from("musicos").select(COLS).eq("id", musicoId).maybeSingle()).data
+      : completo.data) as Fila | null;
     if (!data || !data.activo || !data.portal_activo) return null;
+
+    let grabadoPor: MusicoSesion["grabadoPor"] = null;
+    if (data.grabado_por && data.grabado_por !== data.id) {
+      const { data: g } = await sb.from("musicos").select("id, nombre, activo").eq("id", data.grabado_por as string).maybeSingle();
+      if (g?.activo) grabadoPor = { id: g.id as string, nombre: String(g.nombre ?? "") };
+    }
     return {
       id: data.id as string,
       nombre: (data.nombre as string) ?? "",
       email: (data.email as string | null) ?? null,
       instrumentos: (data.instrumentos as string[] | null) ?? [],
+      grabadoPor,
     };
   } catch {
     return null;
   }
 });
-
-type Fila = Record<string, unknown>;
 
 /**
  * Sus archivos, sin los que se están quitando.
@@ -200,7 +218,42 @@ export async function referenciaDeAsignacion(
   }
 }
 
-/** Sus asignaciones abiertas, con lo que ya subió en cada una. */
+const claveTarea = (proyectoId: unknown, tareaId: unknown) => `${proyectoId}|${tareaId ?? ""}`;
+
+/**
+ * En qué canciones graba este músico a otro: `proyecto|tarea → [nombres]`.
+ *
+ * Diego guerra graba a Charly: en cada tarea donde están los dos, su tarjeta
+ * dice "grabas a Charly". Sale de `musicos.grabado_por`; sin la columna, vacío.
+ */
+async function aQuienGraba(
+  sb: ReturnType<typeof supabaseAdmin>, musicoId: string, proyIds: string[],
+): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  try {
+    const { data: suyos, error } = await sb.from("musicos").select("id, nombre").eq("grabado_por", musicoId);
+    if (error || !suyos?.length) return out;
+    const nombre = new Map(suyos.map((m) => [m.id as string, String(m.nombre ?? "")]));
+    const { data: asigs } = await sb.from("musico_asignaciones")
+      .select("musico_id, proyecto_id, tarea_id").in("musico_id", [...nombre.keys()]).in("proyecto_id", proyIds);
+    for (const a of (asigs ?? []) as Fila[]) {
+      const k = claveTarea(a.proyecto_id, a.tarea_id);
+      const n = nombre.get(a.musico_id as string);
+      if (n && !(out.get(k) ?? []).includes(n)) out.set(k, [...(out.get(k) ?? []), n]);
+    }
+  } catch {
+    /* es una etiqueta: sin ella la tarjeta sirve igual */
+  }
+  return out;
+}
+
+/**
+ * Sus asignaciones abiertas, con lo que ya subió en cada una.
+ *
+ * Abierta = el proyecto sigue vivo Y su instrumento todavía no queda grabado
+ * (regla completa en `musico-visible.ts`). Lo ya grabado se va del portal
+ * aunque lo haya subido otro: a Charly lo graba y lo sube Diego guerra.
+ */
 export async function asignacionesDeMusico(musicoId: string): Promise<AsignacionMusico[]> {
   const sb = supabaseAdmin();
 
@@ -234,17 +287,23 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
   const tareaIds = vivas.map((a) => a.tarea_id as string | null).filter(Boolean) as string[];
   const proyIds = [...new Set(vivas.map((a) => a.proyecto_id as string))];
 
-  const [archivos, tareasRes, refRes, canalesRes, durTema, durProy] = await Promise.all([
+  const [archivos, tareasRes, subtareasRes, refRes, canalesRes, durTema, durProy, grabados] = await Promise.all([
     leerArchivos(sb, ids),
     tareaIds.length
       ? sb.from("proyecto_tareas").select("id, titulo, fecha, hecho, es_cancion, bpm, tonalidad, compas").in("id", tareaIds)
         .then((r) => (r.error ? sb.from("proyecto_tareas").select("id, titulo, fecha, hecho, es_cancion").in("id", tareaIds) : r))
+      : Promise.resolve({ data: [] as Fila[] }),
+    // En un EP la asignación cuelga del tema, y lo grabado lo dice su
+    // subtarea "Grabar X" (el tema sigue abierto hasta que se mezcla).
+    tareaIds.length
+      ? sb.from("proyecto_subtareas").select("tarea_id, titulo, hecho").in("tarea_id", tareaIds)
       : Promise.resolve({ data: [] as Fila[] }),
     // El previo de referencia que ya se le mandó por correo desde REAPER.
     previosDeMusico(sb, musicoId, proyIds),
     sb.from("instrumento_pistas").select("instrumento, canales"),
     duraciones(sb, "proyecto_tareas", tareaIds),
     duraciones(sb, "proyectos", proyIds),
+    aQuienGraba(sb, musicoId, proyIds),
   ]);
 
   // Sin acentos: el instrumento de la asignación lo escribe una persona y el
@@ -283,14 +342,25 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
     });
   }
 
+  const subtareasDe = new Map<string, { titulo: string; hecho: boolean }[]>();
+  for (const s of (subtareasRes.data ?? []) as Fila[]) {
+    const k = s.tarea_id as string;
+    subtareasDe.set(k, [...(subtareasDe.get(k) ?? []), { titulo: String(s.titulo ?? ""), hecho: Boolean(s.hecho) }]);
+  }
+
   // Vienen ordenados de nuevo a viejo. La regla de cuál le toca a cada
   // asignación (un tema de EP sólo toma el SUYO) vive en `musico-referencia.ts`,
   // la misma que usa el reproductor.
   const previos = (refRes.data ?? []) as unknown as FilaReferencia[];
 
-  return vivas.map((a) => {
+  const todas: AsignacionMusico[] = vivas.map((a) => {
     const p = a.proyectos as unknown as Fila | null;
     const t = a.tarea_id ? tareas.get(a.tarea_id as string) : undefined;
+    const grabada = grabacionHecha(
+      t ? { hecho: t.hecho, es_cancion: t.esCancion } : null,
+      subtareasDe.get(a.tarea_id as string) ?? [],
+      a.instrumento as string,
+    );
     const proyecto = (p?.titulo as string | undefined) ?? "Producción";
     const tema = t?.esCancion ? t.titulo : null;
     // Cada dato por separado: un tema con BPM pero sin compás toma el compás
@@ -316,7 +386,7 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
       tema,
       tarea: t?.titulo ?? null,
       fechaLimite: t?.fecha ?? null,
-      hecha: Boolean(t?.hecho),
+      hecha: grabada,
       referencia: previo?.enlace_publico ?? null,
       referenciaReproducible: archivoDeReferencia(previo) !== null,
       proyectoReaper: proyectoReaperDe(previo),
@@ -326,8 +396,11 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
       duracionRef: tema ? durTema.get(a.tarea_id as string) ?? null : durProy.get(a.proyecto_id as string) ?? null,
       ...musica,
       archivos: porAsig.get(a.id as string) ?? [],
+      grabasA: grabados.get(claveTarea(a.proyecto_id, a.tarea_id)) ?? [],
     };
   });
+
+  return todas.filter((a) => quedaEnPortal(a.hecha, a.archivos));
 }
 
 /**

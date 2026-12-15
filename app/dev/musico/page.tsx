@@ -3,7 +3,8 @@ import { SubirParte } from "@/components/musico/SubirParte";
 import { ReferenciaAudio } from "@/components/musico/ReferenciaAudio";
 import { ProyectoReaper } from "@/components/musico/ProyectoReaper";
 import { previoMusicoEmail } from "@/lib/emails";
-import type { ArchivoMusico } from "@/lib/musico-data";
+import type { ArchivoMusico, AsignacionMusico } from "@/lib/musico-data";
+import { TarjetaAsignacion } from "@/components/musico/TarjetaAsignacion";
 
 /**
  * Banco de pruebas del portal del músico (/musico pide su enlace) y del correo
@@ -14,6 +15,16 @@ const archivo = (id: string, slot: number, nombre: string, importado = false): A
   id, clase: "stem", slot, nombre, subido_at: "2026-09-29T22:51:11Z",
   aprobado_at: null, bajado_at: importado ? "2026-09-29T22:54:01Z" : null, importado_at: importado ? "2026-09-29T22:54:03Z" : null,
 });
+
+/** CACHORRAS de "Pero No Destruido": Charly toca el trombón y lo graba Diego guerra. */
+const cachorras: AsignacionMusico = {
+  id: "a3", instrumento: "Trombón", nota: null, estado: "pendiente",
+  cancion: "CACHORRAS", proyecto: "Pero No Destruido", tema: "CACHORRAS", tarea: "CACHORRAS",
+  fechaLimite: "2026-12-20", hecha: false,
+  referencia: "https://drive.google.com/file/d/1aBcD_efGhIjKlMnOpQrStUvWxYz-0123456/view", referenciaReproducible: true,
+  proyectoReaper: "https://drive.google.com/file/d/1zIpPrOyEcToReApEr_0123456789abcdef/view",
+  canales: [], duracionRef: 174, bpm: 96, tonalidad: "Am", compas: "4/4", archivos: [], grabasA: [],
+};
 
 export default function Page() {
   if (process.env.NODE_ENV === "production") notFound();
@@ -34,6 +45,10 @@ export default function Page() {
   return (
     <main className="min-h-screen bg-lgb-black text-white p-4 sm:p-8">
       <div className="max-w-xl mx-auto space-y-6">
+        <p className="text-xs text-white/40">Así lo ve Charly (lo graba Diego): consulta, sin subir.</p>
+        <TarjetaAsignacion a={cachorras} teGraba="Diego guerra" codigo={null} />
+        <p className="text-xs text-white/40">Así lo ve Diego: la misma canción, con la subida.</p>
+        <TarjetaAsignacion a={{ ...cachorras, grabasA: ["Charly"] }} teGraba={null} codigo="ARD-7Q2X-K9" />
         <section className="rounded-2xl border border-white/8 bg-white/[0.03] p-5">
           <p className="font-coolvetica text-lg">EFÍMERO</p>
           <p className="text-lgb-red text-sm mb-3">Trombón · sin canales fijos, ya mandó 2</p>

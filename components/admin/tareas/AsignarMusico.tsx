@@ -164,8 +164,10 @@ export function AsignarMusico({ proyectoId, tareaId, tituloTarea, musicos }: {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { toast(`⚠️ ${d.error || "No se pudo asignar"}`); return; }
-      toast(d.sinPortal ? "✓ Anotado en la tarea (sin portal: no lo ve en línea)"
-        : d.avisado ? `✓ Asignado — le llegó el enlace a ${d.avisado}` : "✓ Asignado (sin correo)");
+      // A Charly lo graba Diego: la API lo agrega solo y aquí se dice.
+      const conGrabador = d.grabador ? ` · lo graba ${d.grabador}` : "";
+      toast((d.sinPortal ? "✓ Anotado en la tarea (sin portal: no lo ve en línea)"
+        : d.avisado ? `✓ Asignado — le llegó el enlace a ${d.avisado}` : "✓ Asignado (sin correo)") + conGrabador);
       setAbierto(false); setMusicoId(""); setNota("");
       await recargar();
       router.refresh();

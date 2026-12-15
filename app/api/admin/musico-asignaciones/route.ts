@@ -6,6 +6,7 @@ import { makeTokenMusico } from "@/lib/musico-auth";
 import { asignacionMusicoEmail } from "@/lib/emails";
 import { DOMAINS } from "@/lib/site";
 import { otrosTemasCon } from "@/lib/instrumento-grabar";
+import { asignarGrabador } from "@/lib/musico-asignar";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -172,10 +173,15 @@ export async function POST(req: NextRequest) {
   // Los demás temas, uno por uno: si alguno choca con el índice único (lo
   // asignaron en otra ventana mientras tanto) se salta sin tumbar el resto.
   const temas = [...destino.temas];
+  const tareas: (string | null)[] = [tareaId];
   for (const otro of destino.otros) {
     const { error: e } = await sb.from("musico_asignaciones").insert(fila(otro.id));
-    if (!e) temas.push(otro.titulo);
+    if (!e) { temas.push(otro.titulo); tareas.push(otro.id); }
   }
+
+  // A Charly lo graba Diego guerra: donde va Charly, va Diego, sin agregarlo a mano.
+  const conGrabador = await asignarGrabador(sb, { proyectoId, tareas, musicoId, instrumento, actor });
+  const grabador = conGrabador?.grabador ?? null;
 
   const { data: proy } = await sb.from("proyectos").select("titulo").eq("id", proyectoId).maybeSingle();
   const tituloProyecto = (proy?.titulo as string) ?? "una producción";
@@ -202,10 +208,28 @@ export async function POST(req: NextRequest) {
       instrumento,
       nota,
       enlace,
+      teGraba: grabador?.nombre ?? null,
     });
   }
 
-  return NextResponse.json({ ok: true, id: creada.id, avisado, sinPortal: !conPortal, temas });
+  // Al que graba se le avisa sólo de lo que le cayó nuevo, y con quién va.
+  let avisadoGrabador: string | null = null;
+  if (avisar && grabador && conGrabador!.nuevas > 0 && grabador.portalActivo && grabador.email) {
+    const enlace = `${DOMAINS.main}/musico/entrar?token=${makeTokenMusico(grabador.id, 60 * 24 * 7)}`;
+    avisadoGrabador = await enviar(grabador.email, {
+      nombre: grabador.nombre,
+      cancion: temas.length ? `${tituloProyecto} · ${temas.join(", ")}` : tituloProyecto,
+      instrumento,
+      nota,
+      enlace,
+      grabasA: String(m.nombre),
+    });
+  }
+
+  return NextResponse.json({
+    ok: true, id: creada.id, avisado, sinPortal: !conPortal, temas,
+    grabador: grabador?.nombre ?? null, avisadoGrabador,
+  });
 }
 
 /**
@@ -273,6 +297,7 @@ export async function DELETE(req: NextRequest) {
 /** Manda el correo. Nunca lanza: la asignación ya se guardó y vale por sí sola. */
 async function enviar(correo: string, d: {
   nombre: string; cancion: string; instrumento: string; nota: string | null; enlace: string;
+  teGraba?: string | null; grabasA?: string | null;
 }): Promise<string | null> {
   try {
     const key = process.env.RESEND_API_KEY;

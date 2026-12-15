@@ -154,9 +154,11 @@ function FormularioMusico({ proyectoId, temaId, instrumento, musicos, deVenta, a
       if (!r.ok) { toast(`⚠️ ${d.error || "No se pudo asignar"}`); return; }
       const n = Array.isArray(d.temas) ? d.temas.length : 1;
       const donde = n > 1 ? ` en ${n} temas` : "";
-      toast(d.sinPortal ? `✓ ${elegido.nombre} graba ${instrumento}${donde} (sin portal: no lo ve en línea)`
+      // A Charly lo graba Diego: la API lo agrega solo y aquí se dice.
+      const conGrabador = d.grabador ? ` · lo graba ${d.grabador}` : "";
+      toast((d.sinPortal ? `✓ ${elegido.nombre} graba ${instrumento}${donde} (sin portal: no lo ve en línea)`
         : d.avisado ? `✓ ${elegido.nombre} graba ${instrumento}${donde} — le llegó el enlace`
-          : `✓ ${elegido.nombre} graba ${instrumento}${donde}`);
+          : `✓ ${elegido.nombre} graba ${instrumento}${donde}`) + conGrabador);
       await onListo();
     } finally { setBusy(false); }
   };

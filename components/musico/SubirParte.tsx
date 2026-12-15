@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Upload, Loader2, AlertCircle, Headphones, FileMusic, Check, Clock, X, Trash2, MapPin, Plus } from "lucide-react";
 import type { ArchivoMusico } from "@/lib/musico-data";
 import { FORMATO_PISTA, FORMATO_PREVIO } from "@/lib/formato-musico";
+import { esQuitable } from "@/lib/musico-visible";
 
 /** Pistas por instrumento, contando la principal. Mismo tope que el servidor. */
 const MAX_PISTAS = 4;
@@ -360,8 +361,9 @@ export function SubirParte({ asignacionId, archivos, canales, destino, duracionR
       {archivos.length > 0 && (
         <ul className="space-y-1 pt-1">
           {archivos.map((a) => {
-            // Mientras no haya entrado a REAPER (o, un previo, al cliente) es suyo para quitarlo.
-            const quitable = a.clase === "stem" ? !a.importado_at : !a.aprobado_at;
+            // Mientras no haya entrado a REAPER (o, un previo, al cliente) es suyo
+            // para quitarlo. La misma regla decide si la tarjeta sigue en el portal.
+            const quitable = esQuitable(a);
             return (
               <li key={a.id} className="flex items-center gap-2 text-xs text-white/45">
                 <Upload size={11} className="shrink-0 text-white/25" />
