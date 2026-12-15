@@ -293,7 +293,11 @@ export function ProduccionBoard({ proyectos, equipo, clientes, ventas, isAdmin, 
       {vista === "calendario" ? (
         <CalendarioProduccion proyectos={listaVista} resp={resp} />
       ) : (
-        <div className="flex gap-3 overflow-x-auto pb-3">
+        // Con el dedo (celular / iPad) las columnas van imantadas: un deslizón
+        // = un estado, y snap-always evita que un deslizón fuerte se brinque
+        // varias. Con ratón se deja libre, porque ahí se arrastran tarjetas
+        // entre columnas y el imán pelearía con el auto-scroll del arrastre.
+        <div className="flex gap-3 overflow-x-auto pb-3 overscroll-x-contain pointer-coarse:snap-x pointer-coarse:snap-mandatory">
           {cols.map((estado) => {
             const items = ordenarCol(listaVista.filter((p) => p.estado === estado));
             return (
@@ -301,7 +305,7 @@ export function ProduccionBoard({ proyectos, equipo, clientes, ventas, isAdmin, 
                 onDragOver={(e) => { e.preventDefault(); if (dragOverCol !== estado) setDragOverCol(estado); }}
                 onDragLeave={() => setDragOverCol((c) => (c === estado ? null : c))}
                 onDrop={(e) => { e.preventDefault(); setDragOverCol(null); const id = e.dataTransfer.getData("text/plain"); if (id) moverProyecto(id, estado); }}
-                className={`shrink-0 w-72 rounded-xl p-1 transition-colors ${dragOverCol === estado ? "bg-lgb-red/5 ring-1 ring-lgb-red/30" : ""}`}>
+                className={`shrink-0 w-72 rounded-xl p-1 transition-colors pointer-coarse:snap-start pointer-coarse:snap-always ${dragOverCol === estado ? "bg-lgb-red/5 ring-1 ring-lgb-red/30" : ""}`}>
                 <div className="flex items-center justify-between mb-2 px-1">
                   <span className={`text-xs px-2 py-0.5 rounded-full ${ESTADO_COLOR[estado]}`}>{ESTADO_PROY_LABEL[estado]}</span>
                   <span className="text-white/30 text-xs">{items.length}</span>
