@@ -332,7 +332,17 @@ export function ProduccionBoard({ proyectos, equipo, clientes, ventas, isAdmin, 
 }
 
 // ── Vista de calendario (proyectos y tareas por fecha) ────────────────────────
-type CalEv = { key: string; fecha: string; titulo: string; tarea: boolean; hecho?: boolean; responsable: string | null; tipo: string | null; plataforma: string | null };
+type CalEv = {
+  key: string; fecha: string; titulo: string; tarea: boolean; hecho?: boolean; responsable: string | null; tipo: string | null; plataforma: string | null;
+  /** De qué proyecto es: en las tareas y pasos es lo que se lee abajo del título; todo abre su proyecto. */
+  proyectoId: string; proyecto: string; folio: string | null;
+};
+
+/** Lo que sale al dejar el mouse encima: qué es, de qué proyecto y quién. */
+function tituloCompleto(e: CalEv): string {
+  const pro = e.tarea ? ` · ${e.folio ? e.folio + " " : ""}${e.proyecto}` : "";
+  return `${e.titulo}${pro}${e.responsable ? " · " + e.responsable : ""}`;
+}
 
 function CalendarioProduccion({ proyectos, resp }: { proyectos: Proyecto[]; resp: string }) {
   const hoyD = new Date();
@@ -344,18 +354,19 @@ function CalendarioProduccion({ proyectos, resp }: { proyectos: Proyecto[]; resp
     const out: CalEv[] = [];
     for (const p of proyectos) {
       const pd = dateOf(p);
+      const dePro = { proyectoId: p.id, proyecto: p.titulo, folio: p.folio };
       if (pd && (resp === "todos" || p.responsables.includes(resp) || p.responsable_id === resp)) {
-        out.push({ key: "p" + p.id, fecha: pd, titulo: p.titulo, tarea: false, responsable: p.responsable, tipo: p.tipo, plataforma: p.plataforma });
+        out.push({ key: "p" + p.id, fecha: pd, titulo: p.titulo, tarea: false, responsable: p.responsable, tipo: p.tipo, plataforma: p.plataforma, ...dePro });
       }
       for (const t of p.tareas) {
         if (t.fecha && (resp === "todos" || t.responsable_id === resp)) {
-          out.push({ key: "t" + t.id, fecha: t.fecha, titulo: t.titulo, tarea: true, hecho: t.hecho, responsable: t.responsable, tipo: p.tipo, plataforma: null });
+          out.push({ key: "t" + t.id, fecha: t.fecha, titulo: t.titulo, tarea: true, hecho: t.hecho, responsable: t.responsable, tipo: p.tipo, plataforma: null, ...dePro });
         }
         // Pasos de un tema de EP/álbum con día: "Mezclar · LA KHABALAH".
         if (!t.es_cancion) continue;
         for (const st of t.subtareas) {
           if (st.fecha && (resp === "todos" || st.responsable_id === resp)) {
-            out.push({ key: "s" + st.id, fecha: st.fecha, titulo: `${st.titulo} · ${t.titulo}`, tarea: true, hecho: st.hecho, responsable: st.responsable, tipo: p.tipo, plataforma: null });
+            out.push({ key: "s" + st.id, fecha: st.fecha, titulo: `${st.titulo} · ${t.titulo}`, tarea: true, hecho: st.hecho, responsable: st.responsable, tipo: p.tipo, plataforma: null, ...dePro });
           }
         }
       }
@@ -393,12 +404,17 @@ function CalendarioProduccion({ proyectos, resp }: { proyectos: Proyecto[]; resp
           <p className="text-[10px] text-white/30 uppercase tracking-wider mb-2">Esta semana · {semana.length}</p>
           <div className="flex flex-col gap-1.5">
             {semana.slice(0, 10).map((e) => (
-              <div key={e.key} className="flex items-center gap-2 text-xs">
+              <Link key={e.key} href={`/admin/proyectos/${e.proyectoId}`} title={tituloCompleto(e)}
+                className="-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-0.5 text-xs transition-colors hover:bg-white/[0.05]">
                 <span className="text-white/40 w-12 shrink-0">{fechaCorta(e.fecha)}</span>
-                <span className={`truncate flex-1 ${e.hecho ? "text-white/30 line-through" : "text-white/80"}`}>{e.tarea ? "• " : ""}{e.titulo}</span>
+                {/* En celular el proyecto va abajo (si no, se corta); en pantalla grande, al lado. */}
+                <span className="min-w-0 flex-1 sm:truncate">
+                  <span className={`block truncate sm:inline ${e.hecho ? "text-white/30 line-through" : "text-white/80"}`}>{e.tarea ? "• " : ""}{e.titulo}</span>
+                  {e.tarea && <span className="block truncate pl-2.5 text-[11px] text-white/40 sm:inline sm:pl-0 sm:text-xs"><span className="hidden sm:inline"> · </span>{e.proyecto}</span>}
+                </span>
                 {e.plataforma && <span className="px-1.5 rounded-full bg-pink-500/15 text-pink-300 text-[10px] shrink-0">{e.plataforma}</span>}
                 {e.responsable && <span className="text-white/30 text-[10px] shrink-0">{e.responsable.split(" ")[0]}</span>}
-              </div>
+              </Link>
             ))}
           </div>
         </div>
@@ -423,9 +439,10 @@ function CalendarioProduccion({ proyectos, resp }: { proyectos: Proyecto[]; resp
               <p className={`text-[10px] mb-0.5 ${esHoy ? "text-lgb-red font-medium" : "text-white/40"}`}>{day}</p>
               <div className="flex flex-col gap-0.5">
                 {items.slice(0, 3).map((e) => (
-                  <span key={e.key} title={`${e.titulo}${e.responsable ? " · " + e.responsable : ""}`}
-                    className={`text-[9px] px-1 py-0.5 rounded truncate ${chipCls(e)}`}>
-                    {e.tarea ? "• " : ""}{e.titulo}
+                  <span key={e.key} title={tituloCompleto(e)}
+                    className={`flex min-w-0 flex-col text-[9px] leading-tight px-1 py-0.5 rounded ${chipCls(e)}`}>
+                    <span className="truncate">{e.tarea ? "• " : ""}{e.titulo}</span>
+                    {e.tarea && <span className="truncate text-[8px] opacity-60">{e.proyecto}</span>}
                   </span>
                 ))}
                 {items.length > 3 && <span className="text-[9px] text-white/30 pl-1">+{items.length - 3}</span>}
@@ -446,19 +463,27 @@ function CalendarioProduccion({ proyectos, resp }: { proyectos: Proyecto[]; resp
           ) : (
             <div className="flex flex-col gap-2">
               {(porFecha.get(diaSel) ?? []).map((e) => (
-                <div key={e.key} className="flex items-center gap-2 text-sm">
+                <Link key={e.key} href={`/admin/proyectos/${e.proyectoId}`} title={`Abrir ${e.folio ? e.folio + " · " : ""}${e.proyecto}`}
+                  className="-mx-2 flex items-center gap-2 rounded-lg px-2 py-1 text-sm transition-colors hover:bg-white/[0.05]">
                   <span className={`w-2 h-2 rounded-full shrink-0 ${e.tarea ? "bg-white/40" : esContenido(e.tipo) ? "bg-pink-400" : "bg-lgb-red"}`} />
-                  <span className={`flex-1 truncate ${e.hecho ? "text-white/30 line-through" : "text-white/80"}`}>{e.titulo}</span>
-                  <span className="text-white/30 text-[10px]">{e.tarea ? "tarea" : "proyecto"}</span>
-                  {e.plataforma && <span className="px-1.5 rounded-full bg-pink-500/15 text-pink-300 text-[10px]">{e.plataforma}</span>}
-                  {e.responsable && <span className="text-white/40 text-xs">{e.responsable.split(" ")[0]}</span>}
-                </div>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate ${e.hecho ? "text-white/30 line-through" : "text-white/80"}`}>{e.titulo}</span>
+                    {e.tarea && (
+                      <span className="block truncate text-[11px] text-white/40">
+                        {e.folio && <span className="tabular-nums text-white/30">{e.folio} · </span>}{e.proyecto}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-white/30 text-[11px] shrink-0">{e.tarea ? "tarea" : "proyecto"}</span>
+                  {e.plataforma && <span className="px-1.5 rounded-full bg-pink-500/15 text-pink-300 text-[11px] shrink-0">{e.plataforma}</span>}
+                  {e.responsable && <span className="text-white/40 text-xs shrink-0">{e.responsable.split(" ")[0]}</span>}
+                </Link>
               ))}
             </div>
           )}
         </div>
       )}
-      <p className="text-white/30 text-[11px] mt-3">📅 Proyectos (por publicación/entrega) y tareas (•) con fecha, también los pasos de cada tema de un EP o álbum. Toca un día para ver el detalle. Para editar, ve al Tablero.</p>
+      <p className="text-white/30 text-[11px] mt-3">📅 Proyectos (por publicación/entrega) y tareas (•) con fecha, también los pasos de cada tema de un EP o álbum. Abajo de cada tarea va su proyecto. Toca un día para ver el detalle y toca un renglón para abrir su proyecto.</p>
     </div>
   );
 }
