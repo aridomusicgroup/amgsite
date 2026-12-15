@@ -884,6 +884,8 @@ export interface SubTarea {
   id: string; titulo: string; hecho: boolean; orden: number; responsable: string | null; responsable_id: string | null;
   /** "Aprobada" / "Subir a Drive" de un tema de EP. */
   paso: PasoEntrega | null;
+  /** Día en que se hace (supabase-subtareas-fecha.sql; null sin la columna). */
+  fecha: string | null;
 }
 export interface ProyectoTarea {
   id: string; titulo: string; hecho: boolean;
@@ -983,6 +985,7 @@ export async function getProyectos(): Promise<Proyecto[]> {
     sb.from("ventas").select("id, total_mxn, fecha"),
     sb.from("pagos").select("venta_id, monto_mxn"),
     conRespaldo(
+      () => sb.from("proyecto_subtareas").select(`${COLS_SUB}, paso, fecha`).order("orden", { ascending: true }),
       () => sb.from("proyecto_subtareas").select(`${COLS_SUB}, paso`).order("orden", { ascending: true }),
       () => sb.from("proyecto_subtareas").select(COLS_SUB).order("orden", { ascending: true }),
     ),
@@ -1023,6 +1026,7 @@ export async function getProyectos(): Promise<Proyecto[]> {
       id: s.id as string, titulo: s.titulo as string, hecho: Boolean(s.hecho), orden: Number(s.orden) || 0,
       responsable_id: srid, responsable: srid ? equipoMap.get(srid) ?? null : null,
       paso: pasoDe(s as { paso?: unknown; titulo?: string }),
+      fecha: (s.fecha as string | null | undefined) ?? null,
     });
     subtareasPorTarea.set(tid, arr);
   }
@@ -1296,6 +1300,7 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
   const [subtareasRes, pagosRes, colaRes] = await Promise.all([
     tareaIds.length
       ? conRespaldo(
+          () => sb.from("proyecto_subtareas").select(`${COLS_SUB}, paso, fecha`).in("tarea_id", tareaIds).order("orden", { ascending: true }),
           () => sb.from("proyecto_subtareas").select(`${COLS_SUB}, paso`).in("tarea_id", tareaIds).order("orden", { ascending: true }),
           () => sb.from("proyecto_subtareas").select(COLS_SUB).in("tarea_id", tareaIds).order("orden", { ascending: true }),
         )
@@ -1333,6 +1338,7 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
       id: s.id as string, titulo: s.titulo as string, hecho: Boolean(s.hecho), orden: Number(s.orden) || 0,
       responsable_id: srid, responsable: srid ? equipoMap.get(srid) ?? null : null,
       paso: pasoDe(s as { paso?: unknown; titulo?: string }),
+      fecha: (s.fecha as string | null | undefined) ?? null,
     });
     subtareasPorTarea.set(tid, arr);
   }

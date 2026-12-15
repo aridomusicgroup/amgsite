@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
   const sb = supabaseAdmin();
   const hoy = hoyISO();
 
-  const [{ data: proys }, { data: tareas }, { data: eq }] = await Promise.all([
+  const [{ data: proys }, { data: tareas }, { data: eq }, { data: pasos }] = await Promise.all([
     sb.from("proyectos")
       .select("id, titulo, estado, fecha_entrega, responsable_id, responsables")
       .not("estado", "in", `(${FUERA_TABLERO.join(",")})`)
@@ -43,6 +43,13 @@ export async function GET(req: NextRequest) {
       .eq("hecho", false)
       .not("fecha", "is", null),
     sb.from("equipo").select("id, nombre, email").eq("activo", true),
+    // Los pasos con día de cada tema de EP/álbum (subtareas). Sin la columna
+    // `fecha` (supabase-subtareas-fecha.sql) la consulta falla y no avisa de ninguno.
+    sb.from("proyecto_subtareas")
+      .select("id, titulo, fecha, responsable_id, proyecto_tareas!inner(id, titulo, es_cancion, proyectos(titulo, estado))")
+      .eq("hecho", false)
+      .eq("proyecto_tareas.es_cancion", true)
+      .not("fecha", "is", null),
   ]);
 
   const correoDe = new Map(
@@ -74,7 +81,22 @@ export async function GET(req: NextRequest) {
     for (const g of destinos) meter(atrasado ? atrasadosDe : mananaDe, g, item);
   }
 
-  for (const t of tareas ?? []) {
+  // Un paso se evalúa como una tarea más: "Mezclar · LA KHABALAH", y al tocar el
+  // aviso se abre su tema (la subtarea vive dentro de la ventana del tema).
+  const unDe = (v: unknown) => (Array.isArray(v) ? v[0] : v) as Record<string, unknown> | undefined;
+  const pasosComoTareas = (pasos ?? []).flatMap((s) => {
+    const tema = unDe((s as { proyecto_tareas?: unknown }).proyecto_tareas);
+    if (!tema) return [];
+    return [{
+      id: tema.id as string,
+      titulo: `${s.titulo as string} · ${String(tema.titulo ?? "")}`,
+      fecha: s.fecha,
+      responsable_id: s.responsable_id,
+      proyectos: tema.proyectos,
+    }];
+  });
+
+  for (const t of [...(tareas ?? []), ...pasosComoTareas]) {
     const proyRaw = (t as { proyectos?: unknown }).proyectos;
     const proy = (Array.isArray(proyRaw) ? proyRaw[0] : proyRaw) as
       | { titulo?: string; estado?: string } | undefined;

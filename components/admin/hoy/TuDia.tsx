@@ -47,7 +47,10 @@ function Renglon({ t, hoy, onHecha, onManana }: {
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-medium">{t.titulo}</p>
           <p className="truncate text-[13px] text-white/45">
-            <Link href={`/admin/produccion?destacar=${t.id}`} className="hover:text-white/70">{t.proyecto}</Link>
+            {/* Un paso de un tema lleva al tema (la subtarea vive dentro de su ventana). */}
+            <Link href={`/admin/produccion?destacar=${t.tema?.id ?? t.id}`} className="hover:text-white/70">
+              {t.tema && <span className="text-white/65">{t.tema.titulo} · </span>}{t.proyecto}
+            </Link>
           </p>
         </div>
         <button
@@ -85,7 +88,9 @@ function Elegir({ tareas, hoy, onElegir }: { tareas: TareaDia[]; hoy: string; on
           </div>
           {g.tareas.map((t) => (
             <div key={t.id} className="flex items-center gap-2 py-1.5">
-              <span className="min-w-0 flex-1 truncate text-sm">{t.titulo}</span>
+              <span className="min-w-0 flex-1 truncate text-sm">
+                {t.titulo}{t.tema && <span className="text-white/40"> · {t.tema.titulo}</span>}
+              </span>
               <button type="button" onClick={() => onElegir(t, "hoy")}
                 className="cursor-pointer rounded-full border border-white/15 px-3 py-1 text-xs font-semibold hover:border-white/40">
                 Hoy
@@ -151,9 +156,9 @@ export function TuDia({ dia, hoy, manana }: { dia: Dia; hoy: string; manana: str
   const deManana = [...dia.manana, ...movidas];
 
   const elegir = async (t: TareaDia, cuando: "hoy" | "manana") => {
-    if (cuando === "manana") return accion(t.id, "movida", () => ponerDia(t.id, manana));
+    if (cuando === "manana") return accion(t.id, "movida", () => ponerDia(t.id, manana, Boolean(t.tema)));
     setTraidas((xs) => [...xs, { ...t, fecha: hoy, arrastre: 0 }]);
-    if (await ponerDia(t.id, hoy)) router.refresh();
+    if (await ponerDia(t.id, hoy, Boolean(t.tema))) router.refresh();
     else setTraidas((xs) => xs.filter((x) => x.id !== t.id));
   };
 
@@ -174,14 +179,14 @@ export function TuDia({ dia, hoy, manana }: { dia: Dia; hoy: string; manana: str
         )}
         {pendientes.map((t) => (
           <Renglon key={t.id} t={t} hoy={hoy}
-            onHecha={() => accion(t.id, "hecha", () => palomear(t.id))}
-            onManana={() => accion(t.id, "movida", () => ponerDia(t.id, manana))} />
+            onHecha={() => accion(t.id, "hecha", () => palomear(t.id, Boolean(t.tema)))}
+            onManana={() => accion(t.id, "movida", () => ponerDia(t.id, manana, Boolean(t.tema)))} />
         ))}
         {hechas.length > 0 && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/5 px-4 py-3 text-[13px] text-white/40">
             <Check size={16} strokeWidth={2.6} className="shrink-0 text-green-400" aria-hidden />
             {hechas.map((t) => (
-              <span key={t.id} className="line-through">{t.titulo} · {t.proyecto.split(" · ")[0]}</span>
+              <span key={t.id} className="line-through">{t.titulo}{t.tema ? ` · ${t.tema.titulo}` : ""} · {t.proyecto.split(" · ")[0]}</span>
             ))}
           </div>
         )}
@@ -218,7 +223,7 @@ export function TuDia({ dia, hoy, manana }: { dia: Dia; hoy: string; manana: str
             return (
               <p key={t.id} className="flex min-w-0 items-center gap-2 py-0.5 text-[13px] text-white/60">
                 <EstadoPunto estado={t.proyectoEstado} />
-                <span className="min-w-0 flex-1 truncate">{t.titulo} · {t.proyecto}</span>
+                <span className="min-w-0 flex-1 truncate">{t.titulo}{t.tema ? ` · ${t.tema.titulo}` : ""} · {t.proyecto}</span>
                 {aprieta && <span className="shrink-0 text-xs font-medium text-red-300">{u.nivel === "vencida" ? "vencida" : "entrega encima"}</span>}
               </p>
             );

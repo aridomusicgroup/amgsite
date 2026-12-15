@@ -24,6 +24,11 @@ export interface TareaDia {
   proyectoEntrega: string | null;
   /** Canción de un EP: es un contenedor (su trabajo son las subtareas), no un pendiente. */
   esCancion?: boolean;
+  /**
+   * Paso de un tema de EP/álbum (una subtarea): se palomea y se agenda por su
+   * propia API y se enseña con el nombre de la canción.
+   */
+  tema?: { id: string; titulo: string };
 }
 
 export interface TareaDeHoy extends TareaDia {

@@ -11,6 +11,7 @@ import { SortableTarea } from "@/components/admin/tareas/SortableTarea";
 import { AutoOrdenToggle } from "@/components/admin/tareas/AutoOrdenToggle";
 import { useAutoOrden, acomodarPendientesPrimero } from "@/components/admin/tareas/auto-orden";
 import { TareaModal } from "@/components/admin/tareas/TareaModal";
+import { PasosDelTema } from "@/components/admin/tareas/PasosDelTema";
 import type { Equipo } from "@/components/admin/tareas/estilos";
 import type { MusicoLite } from "@/components/admin/tareas/AsignarMusico";
 import { soloHora, estaVencido, fechaLarga, type MiRecordatorio } from "@/lib/recordatorios";
@@ -160,7 +161,8 @@ export function TareasTab({ proyecto, equipo, recordatorios, miId, musicos }: {
               return (
                 <SortableTarea key={t.id} id={t.id} disabled={autoOrden}>
                   {(h) => (
-                    <div className="flex items-center gap-2 group rounded-lg border border-white/8 bg-white/[0.03] px-2.5 py-2">
+                    <div className="group rounded-lg border border-white/8 bg-white/[0.03] px-2.5 py-2">
+                    <div className="flex items-center gap-2">
                       {/* Los seis puntitos: arrastra para reordenar (es el orden que ve el
                           cliente). Con el acomodo automático no hay nada que arrastrar. */}
                       {!autoOrden && (
@@ -210,6 +212,13 @@ export function TareasTab({ proyecto, equipo, recordatorios, miId, musicos }: {
                         </button>
                       )}
                       <button onClick={() => api("DELETE", { id: t.id })} className="text-white/20 hover:text-red-300 opacity-0 group-hover:opacity-100 shrink-0"><X size={13} /></button>
+                    </div>
+                    {/* Tema de EP/álbum: sus pasos se ven aquí, sin abrir la ventana.
+                        Abiertos de entrada mientras falte alguno: esta página es donde se trabaja. */}
+                    {t.es_cancion && (
+                      <PasosDelTema tarea={t} onAbrir={() => setModalTareaId(t.id)}
+                        abiertoAlInicio={t.subtareas.some((s) => !s.hecho)} />
+                    )}
                     </div>
                   )}
                 </SortableTarea>

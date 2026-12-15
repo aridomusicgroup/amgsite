@@ -16,6 +16,7 @@ import { atenderRespuesta, preguntarCarpeta } from "@/lib/entrega-cliente";
 import { EntregaEstado } from "@/components/admin/entrega/EntregaEstado";
 import { CompasSelect } from "@/components/admin/CompasSelect";
 import { PedidoDelCliente } from "./PedidoDelCliente";
+import { DiaDelPaso } from "./PasosDelTema";
 
 // ── Ventana grande: detalle de una tarea (notas, responsable, subtareas) ──────
 export function TareaModal({ tarea, equipo, busy, contenido, recordatorio, miId, proyectoId, musicos, temas, onClose, onAction }: {
@@ -147,6 +148,16 @@ export function TareaModal({ tarea, equipo, busy, contenido, recordatorio, miId,
       .catch(() => setOptSub((o) => ({ ...o, [id]: hecho })));
   };
   const setSubResp = (id: string, rid: string) => onAction("PATCH", { id, responsable_id: rid || null }, S);
+  // El día se ve al instante; si no se guarda, regresa al que tenía.
+  const [optDia, setOptDia] = useState<Record<string, string | null>>({});
+  const [diasVistos, setDiasVistos] = useState(tarea.subtareas);
+  if (diasVistos !== tarea.subtareas) { setDiasVistos(tarea.subtareas); setOptDia({}); }
+  const diaDe = (s: { id: string; fecha: string | null }) => (s.id in optDia ? optDia[s.id] : s.fecha);
+  const setSubDia = async (id: string, f: string | null) => {
+    const antes = tarea.subtareas.find((x) => x.id === id)?.fecha ?? null;
+    setOptDia((o) => ({ ...o, [id]: f }));
+    if (!(await onAction("PATCH", { id, fecha: f }, S))) setOptDia((o) => ({ ...o, [id]: antes }));
+  };
   const delSub = (id: string) => { setOcultas((o) => new Set(o).add(id)); onAction("DELETE", { id }, S); }; // se va al instante
 
   const subDone = subtareas.filter(subDoneOf).length;
@@ -264,11 +275,15 @@ export function TareaModal({ tarea, equipo, busy, contenido, recordatorio, miId,
                           className={`text-sm flex-1 min-w-0 bg-transparent focus:outline-none border-b border-transparent focus:border-white/20 ${subDoneOf(s) ? "text-white/30 line-through" : "text-white/70"}`}
                         />
                         {s.paso === "entrega" && tarea.entrega && <EntregaEstado e={tarea.entrega} titulo={tarea.titulo} />}
+                        {/* En un tema de EP/álbum cada paso lleva su día: sale en Hoy y en el calendario. */}
+                        {tarea.es_cancion && (
+                          <DiaDelPaso fecha={diaDe(s)} hecho={subDoneOf(s)} titulo={s.titulo} onCambiar={(f) => setSubDia(s.id, f)} />
+                        )}
                         <select value={s.responsable_id ?? ""} onChange={(e) => setSubResp(s.id, e.target.value)} disabled={busy}
                           title="Responsable de la subtarea"
                           // Neutro: el borde rojo en TODAS las asignadas se leía como error.
                           // Sin nadie, punteado: eso sí es lo que hay que ver.
-                          className={`shrink-0 w-[7.5rem] bg-white/5 border rounded-md px-1.5 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-lgb-red ${s.responsable_id ? "border-white/15 text-white/75" : "border-dashed border-white/20 text-white/40"}`}>
+                          className={`shrink-0 ${tarea.es_cancion ? "w-[6.5rem] sm:w-[7.5rem]" : "w-[7.5rem]"} bg-white/5 border rounded-md px-1.5 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-lgb-red ${s.responsable_id ? "border-white/15 text-white/75" : "border-dashed border-white/20 text-white/40"}`}>
                           <option value="" className="bg-lgb-dark">— nadie</option>
                           {equipo.map((m) => <option key={m.id} value={m.id} className="bg-lgb-dark">{m.nombre}</option>)}
                         </select>

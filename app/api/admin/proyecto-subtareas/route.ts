@@ -10,6 +10,7 @@ import { preguntaTrasPalomear, pagoParaQuienPalomeo } from "@/lib/pago-grabacion
 import type { PreguntaPago } from "@/lib/pago-grabacion-tipos";
 import { preguntaPrevioCliente } from "@/lib/previo-cliente";
 import type { PreguntaPrevio } from "@/lib/previo-cliente-tipos";
+import { fechaValida } from "@/lib/subtareas-tema";
 
 export const dynamic = "force-dynamic";
 
@@ -100,13 +101,24 @@ export async function PATCH(req: NextRequest) {
   if ("hecho" in b) patch.hecho = Boolean(b.hecho);
   if (b.titulo && String(b.titulo).trim()) patch.titulo = String(b.titulo).trim();
   if ("responsable_id" in b) patch.responsable_id = b.responsable_id ? String(b.responsable_id) : null;
+  if ("fecha" in b) {
+    const f = fechaValida(b.fecha);
+    if (f === undefined) return NextResponse.json({ error: "Fecha inválida." }, { status: 400 });
+    patch.fecha = f;
+  }
   if (Object.keys(patch).length === 0) return NextResponse.json({ error: "Nada que actualizar." }, { status: 400 });
 
   const sb = supabaseAdmin();
   // Estado previo: registrar SOLO reasignación de responsable
   const { data: prev } = await sb.from("proyecto_subtareas")
     .select("titulo, responsable_id, tarea_id, hecho").eq("id", id).single();
-  const { error } = await sb.from("proyecto_subtareas").update(patch).eq("id", id);
+  // Cuándo se palomeó (para "hechas hoy"). Sin la columna (supabase-subtareas-fecha.sql)
+  // se guarda igual, sin la hora; una fecha sin columna sí es error: no se finge guardada.
+  const conHora = "hecho" in patch && Boolean(patch.hecho) !== Boolean(prev?.hecho)
+    ? { ...patch, completado_at: patch.hecho ? new Date().toISOString() : null }
+    : patch;
+  let { error } = await sb.from("proyecto_subtareas").update(conHora).eq("id", id);
+  if (error && conHora !== patch) ({ error } = await sb.from("proyecto_subtareas").update(patch).eq("id", id));
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   // En un tema de EP: ¿con esto ya sólo falta subirlo a Drive?

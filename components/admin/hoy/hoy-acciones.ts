@@ -17,10 +17,13 @@ async function errorDe(r: Response, porDefecto: string): Promise<string> {
   try { return (await r.json()).error || porDefecto; } catch { return porDefecto; }
 }
 
+/** Un paso de un tema de EP/álbum es una subtarea: va por su propia API (que hace las mismas preguntas). */
+const apiDe = (esPaso: boolean) => (esPaso ? "/api/admin/proyecto-subtareas" : "/api/admin/proyecto-tareas");
+
 /** Palomear una tarea. Devuelve false si no se guardó (para deshacer lo optimista). */
-export async function palomear(tareaId: string): Promise<boolean> {
+export async function palomear(tareaId: string, esPaso = false): Promise<boolean> {
   try {
-    const r = await fetch("/api/admin/proyecto-tareas", json("PATCH", { id: tareaId, hecho: true }));
+    const r = await fetch(apiDe(esPaso), json("PATCH", { id: tareaId, hecho: true }));
     if (!r.ok) throw new Error(await errorDe(r, "No se pudo guardar"));
     // Si era un "Grabar X", pregunta si se le paga al músico; si era la última, abre la entrega.
     void atenderRespuesta(r);
@@ -32,9 +35,9 @@ export async function palomear(tareaId: string): Promise<boolean> {
 }
 
 /** Darle día a una tarea (hoy, mañana…). */
-export async function ponerDia(tareaId: string, fecha: string): Promise<boolean> {
+export async function ponerDia(tareaId: string, fecha: string, esPaso = false): Promise<boolean> {
   try {
-    const r = await fetch("/api/admin/proyecto-tareas", json("PATCH", { id: tareaId, fecha }));
+    const r = await fetch(apiDe(esPaso), json("PATCH", { id: tareaId, fecha }));
     if (!r.ok) throw new Error(await errorDe(r, "No se pudo mover"));
     return true;
   } catch (e) {

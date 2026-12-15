@@ -119,6 +119,34 @@ async function leerTareas(sb: SB, inicioHoyUTC: string): Promise<TareaDia[]> {
   return [...filas(abiertas, "tareas abiertas"), ...filas(hechasHoy, "tareas hechas hoy")].flatMap(aTareaDia);
 }
 
+/** Un paso de un tema de EP/álbum, con su canción y su proyecto, como tarea del día. */
+function pasoATareaDia(sub: Fila): TareaDia[] {
+  const tema = unDe(sub.proyecto_tareas as Fila | Fila[] | null);
+  if (!tema || !tema.es_cancion) return [];
+  const [base] = aTareaDia({ ...tema, id: sub.id, titulo: sub.titulo, fecha: sub.fecha, hecho: sub.hecho,
+    completado_at: sub.completado_at, responsable_id: sub.responsable_id, es_cancion: false });
+  return base ? [{ ...base, tema: { id: tema.id as string, titulo: String(tema.titulo ?? "") } }] : [];
+}
+
+/**
+ * Los pasos de cada tema de EP/álbum: el trabajo de verdad de un disco. Mismo
+ * recorte que las tareas (abiertos de proyectos en curso + los palomeados hoy).
+ */
+async function leerPasosDeTemas(sb: SB, inicioHoyUTC: string): Promise<TareaDia[]> {
+  const cols = "id, titulo, fecha, hecho, completado_at, responsable_id";
+  const tema = (inner: boolean) =>
+    `proyecto_tareas!inner(id, titulo, es_cancion, proyecto_id, proyectos${inner ? "!inner" : ""}(folio, titulo, estado, fecha_entrega))`;
+  const [abiertos, hechosHoy] = await Promise.all([
+    sb.from("proyecto_subtareas").select(`${cols}, ${tema(true)}`)
+      .eq("hecho", false).eq("proyecto_tareas.es_cancion", true)
+      .not("proyecto_tareas.proyectos.estado", "in", `(${PROYECTO_SIN_TRABAJO.join(",")})`)
+      .limit(2000),
+    sb.from("proyecto_subtareas").select(`${cols}, ${tema(false)}`)
+      .eq("hecho", true).eq("proyecto_tareas.es_cancion", true).gte("completado_at", inicioHoyUTC).limit(500),
+  ]);
+  return [...filas(abiertos, "pasos de los temas"), ...filas(hechosHoy, "pasos hechos hoy")].flatMap(pasoATareaDia);
+}
+
 interface ProyectoConGente extends ProyectoLite { gente: string[] }
 
 /** Último día con un palomeo, por proyecto, dentro de la ventana. Sin `.in(ids)`: la URL no crece con los proyectos. */
@@ -128,8 +156,18 @@ async function leerAvances(sb: SB, hoy: string): Promise<Map<string, string>> {
     .select("proyecto_id, completado_at")
     .eq("hecho", true).gte("completado_at", desde)
     .limit(5000);
+  // En un EP lo que avanza son los pasos de cada tema. Sin la columna
+  // completado_at (supabase-subtareas-fecha.sql) sólo cuentan las tareas.
+  const pasos: Respuesta = await sb.from("proyecto_subtareas")
+    .select("completado_at, proyecto_tareas!inner(proyecto_id)")
+    .eq("hecho", true).gte("completado_at", desde)
+    .limit(5000);
+  const delPaso = pasos.error ? [] : ((pasos.data ?? []) as Fila[]).map((x) => ({
+    proyecto_id: unDe(x.proyecto_tareas as Fila | Fila[] | null)?.proyecto_id, completado_at: x.completado_at,
+  }));
   const ultimo = new Map<string, string>();
-  for (const h of filas(r, "avances")) {
+  for (const h of [...filas(r, "avances"), ...delPaso]) {
+    if (!h.proyecto_id || !h.completado_at) continue;
     const d = fechaMexico(h.completado_at as string);
     const id = h.proyecto_id as string;
     if (!ultimo.has(id) || d > (ultimo.get(id) as string)) ultimo.set(id, d);
@@ -193,7 +231,14 @@ async function grabacionesDe(sb: SB, idsProy: string[]): Promise<Grabacion[]> {
     .select("id, proyecto_id, titulo, hecho, completado_at, es_cancion").in("proyecto_id", idsProy), "grabaciones");
   const temas = tareas.filter((t) => t.es_cancion);
   const subs = temas.length
-    ? filas(await sb.from("proyecto_subtareas").select("tarea_id, titulo, hecho").in("tarea_id", temas.map((t) => t.id as string)), "grabaciones por tema")
+    ? await (async () => {
+      const ids = temas.map((t) => t.id as string);
+      // Con completado_at se sabe cuándo se grabó; sin la columna, sólo si ya.
+      const r: Respuesta = await sb.from("proyecto_subtareas").select("tarea_id, titulo, hecho, completado_at").in("tarea_id", ids);
+      return r.error
+        ? filas(await sb.from("proyecto_subtareas").select("tarea_id, titulo, hecho").in("tarea_id", ids), "grabaciones por tema")
+        : filas(r, "grabaciones por tema");
+    })()
     : [];
   const temaPor = new Map(temas.map((t) => [t.id as string, t]));
   return [
@@ -204,8 +249,8 @@ async function grabacionesDe(sb: SB, idsProy: string[]): Promise<Grabacion[]> {
     ...subs.flatMap((s) => {
       const ins = instrumentoDeTarea(s.titulo as string);
       const tema = temaPor.get(s.tarea_id as string);
-      // La subtarea no guarda cuándo se palomeó.
-      return ins && tema ? [{ proyectoId: tema.proyecto_id as string, instrumento: ins, hecho: Boolean(s.hecho), el: null }] : [];
+      const el = s.completado_at ? fechaMexico(s.completado_at as string) : null;
+      return ins && tema ? [{ proyectoId: tema.proyecto_id as string, instrumento: ins, hecho: Boolean(s.hecho), el }] : [];
     }),
   ];
 }
@@ -308,7 +353,11 @@ export async function getDatosHoy(email: string, role: Role, modulos: string[]):
 
   const [equipoFilas, tareas, proyectosBase, avances, deuda, pagos, cots, contactos, posp] = await Promise.all([
     t("el equipo", (async () => filas(await sb.from("equipo").select("id, nombre, email").eq("activo", true), "equipo"))(), [] as Fila[]),
-    t("las tareas", leerTareas(sb, inicioHoyUTC), [] as TareaDia[]),
+    t("las tareas", (async () => {
+      // Los pasos de los temas aparte: si fallan, las tareas normales siguen saliendo.
+      const [ts, pasos] = await Promise.all([leerTareas(sb, inicioHoyUTC), t("los pasos de los temas", leerPasosDeTemas(sb, inicioHoyUTC), [] as TareaDia[])]);
+      return [...ts, ...pasos];
+    })(), [] as TareaDia[]),
     t("los proyectos", leerProyectos(sb), [] as ProyectoConGente[]),
     t("los avances de los proyectos", leerAvances(sb, hoy), null as Map<string, string> | null),
     puede.cobrar ? t("la cobranza", leerDeudores(sb), [] as DeudorLite[]) : vacio<DeudorLite>(),

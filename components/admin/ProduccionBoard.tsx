@@ -8,6 +8,7 @@ import { SortableContext, verticalListSortingStrategy, useSortable, arrayMove } 
 import { SortableTarea } from "@/components/admin/tareas/SortableTarea";
 import { AutoOrdenToggle } from "@/components/admin/tareas/AutoOrdenToggle";
 import { useAutoOrden, acomodarPendientesPrimero } from "@/components/admin/tareas/auto-orden";
+import { PasosDelTema } from "@/components/admin/tareas/PasosDelTema";
 import { TareaModal } from "@/components/admin/tareas/TareaModal";
 import { inp, lblS, type Equipo, type VentaLite } from "@/components/admin/tareas/estilos";
 import {
@@ -346,6 +347,13 @@ function CalendarioProduccion({ proyectos, resp }: { proyectos: Proyecto[]; resp
         if (t.fecha && (resp === "todos" || t.responsable_id === resp)) {
           out.push({ key: "t" + t.id, fecha: t.fecha, titulo: t.titulo, tarea: true, hecho: t.hecho, responsable: t.responsable, tipo: p.tipo, plataforma: null });
         }
+        // Pasos de un tema de EP/álbum con día: "Mezclar · LA KHABALAH".
+        if (!t.es_cancion) continue;
+        for (const st of t.subtareas) {
+          if (st.fecha && (resp === "todos" || st.responsable_id === resp)) {
+            out.push({ key: "s" + st.id, fecha: st.fecha, titulo: `${st.titulo} · ${t.titulo}`, tarea: true, hecho: st.hecho, responsable: st.responsable, tipo: p.tipo, plataforma: null });
+          }
+        }
       }
     }
     return out;
@@ -446,7 +454,7 @@ function CalendarioProduccion({ proyectos, resp }: { proyectos: Proyecto[]; resp
           )}
         </div>
       )}
-      <p className="text-white/30 text-[11px] mt-3">📅 Proyectos (por publicación/entrega) y tareas (•) con fecha. Toca un día para ver el detalle. Para editar, ve al Tablero.</p>
+      <p className="text-white/30 text-[11px] mt-3">📅 Proyectos (por publicación/entrega) y tareas (•) con fecha, también los pasos de cada tema de un EP o álbum. Toca un día para ver el detalle. Para editar, ve al Tablero.</p>
     </div>
   );
 }
@@ -767,6 +775,7 @@ function ProyectoCard({ p, equipo, ventas, isAdmin, overdue, recordatorios, dest
                     return (
                       <SortableTarea key={t.id} id={t.id} disabled={autoOrden}>
                         {(h) => (
+                          <>
                           <div data-destacar-id={t.id}
                             className={`flex items-center gap-1.5 group ${destacado === t.id ? "arido-destacado" : ""}`}>
                             {/* Gripcito: arrastra para reordenar (el orden que ve el cliente).
@@ -811,6 +820,9 @@ function ProyectoCard({ p, equipo, ventas, isAdmin, overdue, recordatorios, dest
                             )}
                             <button onClick={() => borrarTarea(t)} className="text-white/20 hover:text-red-300 opacity-0 group-hover:opacity-100 shrink-0"><X size={12} /></button>
                           </div>
+                          {/* Tema de EP/álbum: el siguiente paso a la vista; los demás, desplegando. */}
+                          {t.es_cancion && <PasosDelTema tarea={t} onAbrir={() => setModalTareaId(t.id)} chico />}
+                          </>
                         )}
                       </SortableTarea>
                     );

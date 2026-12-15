@@ -34,9 +34,9 @@ function DiaEquipo({ gente, hoy }: { gente: DiaPersona[]; hoy: string }) {
             const u = urgenciaEntrega(t.proyectoEntrega, hoy);
             const aprieta = u !== null && u.nivel !== "cerca";
             return (
-              <Link key={t.id} href={`/admin/produccion?destacar=${t.id}`} className="mt-1.5 flex items-center gap-2 text-[13px] hover:underline underline-offset-2">
+              <Link key={t.id} href={`/admin/produccion?destacar=${t.tema?.id ?? t.id}`} className="mt-1.5 flex items-center gap-2 text-[13px] hover:underline underline-offset-2">
                 <EstadoPunto estado={t.proyectoEstado} />
-                <span className="min-w-0 flex-1 truncate text-white/70">{t.titulo} · {t.proyecto}</span>
+                <span className="min-w-0 flex-1 truncate text-white/70">{t.titulo}{t.tema ? ` · ${t.tema.titulo}` : ""} · {t.proyecto}</span>
                 {aprieta && <span className="shrink-0 text-xs font-semibold text-red-300">{u.nivel === "vencida" ? "vencida" : "entrega encima"}</span>}
                 {t.arrastre > 0 && <span className="shrink-0 text-xs font-semibold text-amber-300">{t.arrastre} d</span>}
               </Link>

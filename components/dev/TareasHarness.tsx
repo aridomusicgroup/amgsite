@@ -27,6 +27,8 @@ function tema(id: string, titulo: string, orden: number, ficha: Partial<Proyecto
   const subtareas: SubTarea[] = PASOS.map(([t, r], i) => ({
     id: `${id}-s${i}`, titulo: t, hecho: i < hechas, orden: i, responsable_id: r, responsable: RESP[r],
     paso: t === "Aprobada" ? "aprobacion" : t === "Subir a Drive" ? "entrega" : null,
+    // Algunos pasos con día (uno ya pasado) para ver cómo se pintan.
+    fecha: i === hechas ? "2026-12-12" : i === hechas + 1 ? "2026-12-18" : null,
   }));
   return {
     id, titulo, hecho: false, responsable: "Eliud Rocha", responsable_id: "e-eliud", orden,

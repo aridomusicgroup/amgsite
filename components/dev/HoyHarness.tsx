@@ -40,6 +40,10 @@ function fixture(): DatosHoy {
     t("t9", "Grabar Tololoche y/o Bajo", "P0112 · Sigo aquí", { proyectoEntrega: d(5) }),
     t("t10", "Editar voces", "P0113 · GLOSS DIOR", { proyectoEntrega: d(-4) }),
     t("t11", "Mezclar", "P0113 · GLOSS DIOR", { proyectoEntrega: d(-4) }),
+    // Pasos de un tema de EP (subtareas): salen con el nombre de la canción.
+    t("s1", "Mezclar", "P0105 · Pero No Destruido", { fecha: hoy, tema: { id: "tm1", titulo: "CACHORRAS" } }),
+    t("s2", "Masterizar", "P0105 · Pero No Destruido", { fecha: manana, tema: { id: "tm1", titulo: "CACHORRAS" } }),
+    t("s3", "Masterizar", "P0105 · Pero No Destruido", { tema: { id: "tm2", titulo: "COMO LA LUNA" } }),
     t("t12", "Afinar voces con nombre largo para ver cómo se corta en el celular", "P0105 · Pero No Destruido"),
     t("t13", "Arreglo", "P0116 · El de la troca"),
     t("t14", "Grabar Charchetas", "P0117 · Pa' la plebe"),
