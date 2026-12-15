@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 import { destinoDe, DOT_ACTIVIDAD, type ItemActividad, type Modulo } from "@/lib/actividad-modulos";
-import { avisarDestacar } from "@/lib/useDestacar";
+import { irADestino } from "@/lib/ir-a-destino";
 import { ContextoActividad } from "./ContextoActividad";
 
 /**
@@ -70,12 +70,8 @@ export function ActividadFeed({ modulo, titulo }: { modulo: Modulo; titulo: stri
   /** Tocar un aviso abre EXACTAMENTE aquello de lo que habla, con resplandor. */
   const ir = (it: ItemActividad) => {
     setOpen(false);
-    const href = destinoDe(it);
-    router.push(href);
-    // Si ya estabas en esa pantalla, Next no la vuelve a montar y el efecto que
-    // lee `?destacar=` de la URL nunca correría: se avisa a mano.
-    const id = new URLSearchParams(href.split("?")[1] ?? "").get("destacar");
-    if (id) avisarDestacar(id);
+    // Si ya estás en esa pantalla no se navega: sólo se viaja al elemento.
+    irADestino(router, destinoDe(it));
   };
 
   return (

@@ -1,15 +1,20 @@
 "use client";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { avisarDestacar } from "@/lib/useDestacar";
+import { irADestino } from "@/lib/ir-a-destino";
 
 /**
- * Plan B del service worker: cuando `client.navigate()` no está disponible o lo
- * bloquea el navegador, el SW le manda un mensaje a la página y aquí se navega
- * con el router de Next.
+ * Recibe del service worker la notificación que tocaste y lleva ahí DENTRO de
+ * la app, sin recargar.
  *
- * Sin esto, tocar una notificación con el panel ya abierto solo traía la
- * ventana al frente — que es exactamente lo que pasaba antes.
+ * El service worker primero pregunta aquí (mensaje "arido-navegar" con un
+ * puerto para responder). Si la página contesta "hecho", no hace nada más. Si
+ * no contesta —pestaña vieja, de otro sitio, o colgada—, recarga la pestaña en
+ * esa dirección como último recurso.
+ *
+ * Antes el orden era al revés: el SW recargaba la página completa y esto era
+ * sólo el respaldo. Recargar es lo que se sentía "raro": pantalla en blanco,
+ * esqueleto, y el brinco al elemento.
  */
 export function NotificacionRouter() {
   const router = useRouter();
@@ -20,17 +25,10 @@ export function NotificacionRouter() {
     const alMensaje = (e: MessageEvent) => {
       const d = e.data as { type?: string; url?: string } | null;
       if (!d || d.type !== "arido-navegar" || !d.url) return;
-      try {
-        const u = new URL(d.url, window.location.origin);
-        // Solo se navega dentro del propio panel: un mensaje con una URL de
-        // fuera no debe poder sacar a nadie de aquí.
-        if (u.origin !== window.location.origin) return;
-        router.push(u.pathname + u.search);
-        // Navegar a la MISMA ruta no vuelve a montar la pantalla, así que el
-        // resplandor se avisa aparte.
-        const destacar = u.searchParams.get("destacar");
-        if (destacar) avisarDestacar(destacar);
-      } catch { /* URL inválida: se ignora */ }
+      // Sólo se navega dentro del propio panel: irADestino rechaza otro origen
+      // y entonces NO se contesta, para que el SW se encargue.
+      const hecho = irADestino(router, d.url);
+      if (hecho) e.ports?.[0]?.postMessage({ type: "arido-navegar-ok" });
     };
 
     navigator.serviceWorker.addEventListener("message", alMensaje);

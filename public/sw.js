@@ -29,36 +29,63 @@ self.addEventListener("push", (event) => {
  * tocar cualquier notificación solo traía al frente lo que ya tenías en
  * pantalla. Parecía que el enlace no servía; en realidad nunca se navegaba.
  *
- * Ahora: enfocar Y navegar. Si `navigate()` no está disponible (o lo bloquea el
- * navegador), se le manda un mensaje a la página para que navegue ella sola.
+ * Ahora: enfocar la ventana del panel y pedirle a la APP que lleve ahí sin
+ * recargar (NotificacionRouter). Sólo si no contesta se recarga la pestaña con
+ * `navigate()`. Antes se recargaba siempre: pantalla en blanco, esqueleto y
+ * brinco al elemento — eso era lo que se sentía raro.
  */
+
+/** Cuánto se espera a que la app conteste "hecho" antes de recargar. */
+const ESPERA_APP_MS = 1500;
+
+/** Le pide a la página que navegue ella; true si contestó que lo hizo. */
+function pedirALaApp(cliente, url) {
+  return new Promise((resolve) => {
+    try {
+      const canal = new MessageChannel();
+      const tiempo = setTimeout(() => resolve(false), ESPERA_APP_MS);
+      canal.port1.onmessage = (e) => {
+        clearTimeout(tiempo);
+        resolve(!!(e.data && e.data.type === "arido-navegar-ok"));
+      };
+      cliente.postMessage({ type: "arido-navegar", url: url }, [canal.port2]);
+    } catch (e) {
+      resolve(false);
+    }
+  });
+}
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = (event.notification.data && event.notification.data.url) || "/admin/produccion";
 
   event.waitUntil(
     (async () => {
+      const destino = new URL(url, self.location.origin);
       const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      // Una ventana del PANEL de este mismo sitio; la que estás viendo primero.
+      const delPanel = list.filter((c) => {
+        try { return new URL(c.url).origin === destino.origin; } catch (e) { return false; }
+      });
+      const c =
+        delPanel.find((x) => x.focused) ||
+        delPanel.find((x) => x.visibilityState === "visible") ||
+        delPanel[0];
 
-      for (const c of list) {
-        try {
-          if ("focus" in c) await c.focus();
-        } catch (e) { /* la ventana pudo cerrarse entre medias */ }
-
-        if ("navigate" in c) {
-          try {
-            await c.navigate(url);
-            return;
-          } catch (e) { /* algunos navegadores lo bloquean: se usa el mensaje */ }
-        }
-        // Plan B: que la propia app navegue (router del cliente).
-        try {
-          c.postMessage({ type: "arido-navegar", url: url });
-          return;
-        } catch (e) { /* sigue con la siguiente ventana */ }
+      if (!c) {
+        if (self.clients.openWindow) await self.clients.openWindow(destino.href);
+        return;
       }
 
-      if (self.clients.openWindow) await self.clients.openWindow(url);
+      try { if ("focus" in c) await c.focus(); } catch (e) { /* la ventana pudo cerrarse */ }
+
+      // 1º: que la app navegue sola, sin recargar (NotificacionRouter).
+      if (await pedirALaApp(c, destino.href)) return;
+
+      // 2º, sólo si la app no contestó: recargar la pestaña en el destino.
+      if ("navigate" in c) {
+        try { await c.navigate(destino.href); return; } catch (e) { /* bloqueado */ }
+      }
+      if (self.clients.openWindow) await self.clients.openWindow(destino.href);
     })()
   );
 });

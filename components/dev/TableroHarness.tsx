@@ -1,6 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { ProduccionBoard } from "@/components/admin/ProduccionBoard";
+import { irADestino } from "@/lib/ir-a-destino";
+import { NotificacionRouter } from "@/components/admin/NotificacionRouter";
 import type { Proyecto } from "@/lib/erp-data";
 
 // Columnas con alturas MUY distintas a propósito: "En cola" larga, "Revisión"
@@ -25,12 +28,23 @@ function proyectoDe(estado: string, i: number): Proyecto {
 
 const PROYECTOS = REPARTO.flatMap(([estado, n]) => Array.from({ length: n }, (_, i) => proyectoDe(estado, i)));
 
+// Hacen lo mismo que tocar un aviso de la campanita estando ya en el tablero.
+const AVISOS = ["cola-8", "produccion-2", "revision-0"];
+
 export function TableroHarness() {
+  const router = useRouter();
   return (
     // Mismo margen que el <main> del panel (p-5 / pb-32 en celular) para que lo
     // que se pruebe aquí sea lo que se ve allá.
     <div className="min-h-screen bg-lgb-black text-white p-5 sm:p-8 pb-32">
-      <h1 className="font-coolvetica text-3xl mb-6">Producción</h1>
+      <h1 className="font-coolvetica text-3xl mb-3">Producción</h1>
+      <div className="flex gap-2 mb-6 text-xs">
+        {AVISOS.map((id) => (
+          <button key={id} data-ir={id} onClick={() => irADestino(router, `/dev/tablero?destacar=${id}`)}
+            className="px-2 py-1 rounded-full bg-white/10">aviso → {id}</button>
+        ))}
+      </div>
+      <NotificacionRouter />
       <ProduccionBoard proyectos={PROYECTOS} equipo={[]} clientes={[]} ventas={[]} isAdmin={false} />
       <p id="pie" className="mt-4 text-white/40 text-xs">— fin de la página —</p>
     </div>

@@ -26,7 +26,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" suppressHydrationWarning>
+    // data-scroll-behavior: el sitio desliza suave (globals.css), pero al CAMBIAR
+    // de pantalla Next debe saltar arriba al instante. Sin esto (Next 16) la
+    // subida también era animada y, al llegar desde una notificación, se veía
+    // "sube y regresa". Los enlaces a secciones (#servicios) siguen suaves.
+    <html lang="es" suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
         {/* Aplica el tema (sistema o guardado) antes del primer render para evitar flash */}
         <script

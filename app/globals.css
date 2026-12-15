@@ -319,6 +319,10 @@ body {
   animation: arido-resplandor 4s cubic-bezier(0.16, 1, 0.3, 1) both;
   border-radius: 0.75rem;
 }
+/* Mientras la pantalla viaja hacia el elemento (lib/useDestacar.ts) el brillo
+   espera en su primer cuadro (invisible) y arranca justo al llegar: si no, para
+   cuando lo tenías enfrente ya se había gastado. */
+html[data-destacar-viajando] .arido-destacado { animation-play-state: paused; }
 
 @media (prefers-reduced-motion: reduce) {
   /* Sin pulso, pero que SÍ se distinga: si no, quien pide menos movimiento
