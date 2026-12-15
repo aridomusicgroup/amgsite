@@ -79,11 +79,11 @@ export function PagosClienteSection({ ventaId }: { ventaId: string }) {
   };
 
   const borrar = async (p: PagoCliente) => {
-    // Sin ningún pago, una venta se cuenta como cobrada al 100% (así están las
-    // históricas). Borrar el último NO la deja "sin cobrar": la da por pagada.
+    // Borrar el último pago deja la venta marcada "no ha pagado nada": debe el
+    // total (antes la daba por cobrada al 100%, la regla de las históricas).
     const ultimo = (pagos ?? []).length === 1;
     const aviso = ultimo
-      ? `¿Eliminar el pago de ${peso(p.monto_mxn)}?\n\nOJO: es el único pago de esta venta. Sin pagos registrados, el sistema la cuenta como COBRADA AL 100% y desaparecerá de "por cobrar".`
+      ? `¿Eliminar el pago de ${peso(p.monto_mxn)}?\n\nEs el único pago de esta venta: quedará como que el cliente NO HA PAGADO NADA y aparecerá en "por cobrar" por el total.`
       : `¿Eliminar el pago de ${peso(p.monto_mxn)}?`;
     if (!confirm(aviso)) return;
 
@@ -94,7 +94,11 @@ export function PagosClienteSection({ ventaId }: { ventaId: string }) {
       if (!r.ok) { toast(d.error || "No se pudo eliminar"); return; }
       await cargar();
       router.refresh();
-      toast(d.sinPagos ? "Eliminado — la venta vuelve a contar como cobrada al 100%" : "✓ Pago eliminado");
+      toast(
+        d.sinPagos && d.pagoPendiente ? `Eliminado — queda debiendo ${peso(d.saldo)}`
+        : d.sinPagos ? "Eliminado — la venta vuelve a contar como cobrada al 100%"
+        : "✓ Pago eliminado",
+      );
     } catch { toast("Error de red"); } finally { setBusy(false); }
   };
 

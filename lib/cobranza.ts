@@ -6,6 +6,7 @@ import { LABEL_COMISION_INTL } from "@/lib/comision-internacional";
 import { comisionIntlDeSaldo } from "@/lib/comision-intl-server";
 import { saldoRecordatorioEmail, saldoAcomodoEmail, saldoCierreEmail } from "@/lib/emails";
 import { esVentaDeCheckout } from "@/lib/fidelidad";
+import { ventasPagoPendiente } from "@/lib/pago-pendiente";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
@@ -73,13 +74,15 @@ const dias = (f: string) => Math.floor((Date.now() - new Date(f).getTime()) / 86
  * por cliente, que es como se cobra.
  */
 export async function deudores(sb: SB): Promise<Deudor[]> {
-  const [{ data: ventas }, { data: pagos }] = await Promise.all([
+  const [{ data: ventas }, { data: pagos }, pendientes] = await Promise.all([
     sb.from("ventas").select("id, folio, fecha, contacto_id, total_mxn, beat_nombre, tipo, moneda").limit(1000),
     sb.from("pagos").select("venta_id, monto_mxn"),
+    ventasPagoPendiente(sb),
   ]);
 
   const cobradoPor = new Map<string, number>();
-  const tienePagos = new Set<string>();
+  // Las marcadas "no ha pagado nada" sí se cobran: deben el total.
+  const tienePagos = new Set<string>(pendientes);
   for (const p of pagos ?? []) {
     const id = p.venta_id as string;
     tienePagos.add(id);
@@ -197,13 +200,15 @@ export interface SaldoVenta {
  * pantalla de cobranza no puedan decir números distintos.
  */
 export async function saldoDeVenta(sb: SB, ventaId: string): Promise<SaldoVenta | null> {
-  const [{ data: v }, { data: pagos }] = await Promise.all([
+  const [{ data: v }, { data: pagos }, pendientes] = await Promise.all([
     sb.from("ventas").select("id, folio, total_mxn, beat_nombre, tipo, moneda").eq("id", ventaId).maybeSingle(),
     sb.from("pagos").select("monto_mxn").eq("venta_id", ventaId),
+    ventasPagoPendiente(sb),
   ]);
   if (!v) return null;
   const total = Number(v.total_mxn) || 0;
-  const hayPagos = (pagos ?? []).length > 0;
+  // "No ha pagado nada" cuenta como pagos por $0: debe el total, sin suponer nada.
+  const hayPagos = (pagos ?? []).length > 0 || pendientes.has(ventaId);
   const cobrado = hayPagos
     ? (pagos ?? []).reduce((a: number, p: { monto_mxn: number }) => a + (Number(p.monto_mxn) || 0), 0)
     : total;

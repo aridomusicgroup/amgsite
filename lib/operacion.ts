@@ -439,8 +439,13 @@ type Fila = Record<string, unknown>;
  * cancelado de nómina no cuenta; el mes de un pago de nómina es el del periodo
  * pagado (igual que Finanzas); y los socios se reconocen por su rol en `equipo`.
  */
-export function armarFuente(i: { ventas: Fila[]; pagos: Fila[]; ingresos: Fila[]; egresos: Fila[]; nomina: Fila[]; equipo: Fila[]; ajustes: AjustesBolsas }): FuenteOperacion {
+export function armarFuente(i: {
+  ventas: Fila[]; pagos: Fila[]; ingresos: Fila[]; egresos: Fila[]; nomina: Fila[]; equipo: Fila[]; ajustes: AjustesBolsas;
+  /** Ventas marcadas "no ha pagado nada": no cuentan su total como cobrado. */
+  pendientes?: ReadonlySet<string>;
+}): FuenteOperacion {
   const ventasConPagos = new Set(i.pagos.map((p) => texto(p.venta_id)).filter((id): id is string => id !== null));
+  for (const id of i.pendientes ?? []) ventasConPagos.add(id);
   const socioIds = new Set(i.equipo.filter((e) => e.rol === "socio").map((e) => texto(e.id)));
 
   const movimientos: MovimientosMes = {

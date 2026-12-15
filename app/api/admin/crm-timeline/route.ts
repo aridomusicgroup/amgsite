@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/supabase/auth-server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
+import { ventasPagoPendiente } from "@/lib/pago-pendiente";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,12 @@ export async function GET(req: NextRequest) {
   const cobradoPorVenta = new Map<string, number>();
   const tienePagos = new Set<string>();
   if (idsVenta.length) {
-    const { data: pagos } = await sb.from("pagos").select("venta_id, monto_mxn").in("venta_id", idsVenta);
+    const [{ data: pagos }, pendientes] = await Promise.all([
+      sb.from("pagos").select("venta_id, monto_mxn").in("venta_id", idsVenta),
+      ventasPagoPendiente(sb),
+    ]);
+    // "No ha pagado nada" = con pagos por $0: se ve que debe el total.
+    for (const id of idsVenta) if (pendientes.has(id)) tienePagos.add(id);
     for (const p of pagos ?? []) {
       const id = p.venta_id as string;
       tienePagos.add(id);

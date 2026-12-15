@@ -8,6 +8,7 @@ import { mapaDeEntregas, claveUnidad, type ResumenEntrega } from "@/lib/entrega-
 import { AJUSTES_DEFAULT, type AjustesBolsas, type EscalonSueldo, type MesFinanzas } from "@/lib/bolsas";
 import { limpiarAbonos, restaPorPagar, type AbonoMusico } from "@/lib/abonos-musico";
 import { armarFuente, type FuenteOperacion } from "@/lib/operacion";
+import { ventasPagoPendiente } from "@/lib/pago-pendiente";
 
 export type { DashProyecto };
 
@@ -154,7 +155,7 @@ export const ETAPA_LABEL: Record<string, string> = {
 
 export async function getContactos(): Promise<Contacto[]> {
   const sb = supabaseAdmin();
-  const [activosRes, fusionadosRes, ventasRes, proyRes, pagosRes] = await Promise.all([
+  const [activosRes, fusionadosRes, ventasRes, proyRes, pagosRes, pendientes] = await Promise.all([
     // `no_contactar` es columna nueva. PostgREST falla la consulta ENTERA ante
     // una columna inexistente, así que sin este reintento la pantalla de
     // Clientes se quedaría EN BLANCO —no sin ese dato, en blanco— desde el
@@ -177,6 +178,7 @@ export async function getContactos(): Promise<Contacto[]> {
     // Para el saldo por persona. Va aparte de `ventas` porque `pagos` no tiene
     // `contacto_id`: se cruza por `venta_id`.
     sb.from("pagos").select("venta_id, monto_mxn"),
+    ventasPagoPendiente(sb),
   ]);
 
   // Nombres consolidados por ficha sobreviviente
@@ -205,7 +207,8 @@ export async function getContactos(): Promise<Contacto[]> {
   }
   // ── Saldo por persona ─────────────────────────────────────────────────────
   const cobradoPorVenta = new Map<string, number>();
-  const tienePagos = new Set<string>();
+  // Las que no han pagado nada cuentan como "con pagos por $0" (lib/pago-pendiente.ts).
+  const tienePagos = new Set<string>(pendientes);
   for (const p of pagosRes.data ?? []) {
     const id = p.venta_id as string;
     tienePagos.add(id);
@@ -337,12 +340,13 @@ export async function getVentas(): Promise<Venta[]> {
     if (!withComision.error) return withComision;
     return sb.from("pagos").select("venta_id, monto_mxn");
   })();
-  const [ventasRes, comisionesRes, pagosRes] = await Promise.all([
+  const [ventasRes, comisionesRes, pagosRes, pendientes] = await Promise.all([
     ventasQuery,
     // Comisiones (egresos BSC-{idKey}) → para mostrar el neto junto al bruto.
     sb.from("egresos").select("folio, total_mxn").like("folio", "BSC-%"),
     // Pagos (anticipos/finiquitos). Si la tabla aún no existe, .data es null → [].
     pagosQuery,
+    ventasPagoPendiente(sb),
   ]);
 
   const comisionPorClave = new Map<string, number>();
@@ -357,7 +361,8 @@ export async function getVentas(): Promise<Venta[]> {
   // por partes) — el checkout directo trae la suya propia en `ventas`.
   const cobradoPorVenta = new Map<string, number>();
   const comisionStripePorVenta = new Map<string, number>();
-  const tienePagos = new Set<string>();
+  // Las que no han pagado nada: "con pagos por $0" → deben el total y no se concilian.
+  const tienePagos = new Set<string>(pendientes);
   for (const p of pagosRes.data ?? []) {
     const id = p.venta_id as string;
     tienePagos.add(id);
@@ -490,7 +495,7 @@ const quarterOf = (fecha: string) => {
 
 export async function getFinanzasERP() {
   const sb = supabaseAdmin();
-  const [ventasRes, egresosRes, nominaRes, equipoRes, pagosRes, ingresosRes, pagosMusicoRes, repartosRes, ajustesRes] = await Promise.all([
+  const [ventasRes, egresosRes, nominaRes, equipoRes, pagosRes, ingresosRes, pagosMusicoRes, repartosRes, ajustesRes, pendientes] = await Promise.all([
     sb.from("ventas").select("id, fecha, total_mxn, costo_extra, folio, beat_nombre, tipo, extras, contactos(nombre)"),
     sb.from("egresos").select("id, fecha, categoria, proveedor, descripcion, total_mxn, es_capex").order("fecha", { ascending: false }),
     // Toda la nómina (no solo la reciente): los totales por trimestre y por mes salen de aquí.
@@ -513,6 +518,7 @@ export async function getFinanzasERP() {
     sb.from("repartos").select("id, periodo, estado, notas, created_at, reparto_socio(socio_id, monto, estado, fecha_pago)").order("created_at", { ascending: false }),
     // Ajustes de las bolsas (supabase-bolsas.sql). Sin la tabla → valores por defecto.
     sb.from("finanzas_ajustes").select("*").eq("id", 1).maybeSingle(),
+    ventasPagoPendiente(sb),
   ]);
 
   const quarters = new Map<string, QuarterAgg>();
@@ -532,7 +538,8 @@ export async function getFinanzasERP() {
 
   // Ventas que tienen pagos registrados → su ingreso se reconoce por pago (base
   // efectivo), no por el total al cierre. Las demás cuentan su total en su fecha.
-  const ventasConPagos = new Set<string>();
+  // Las que no han pagado nada tampoco cuentan su total: no ha entrado dinero.
+  const ventasConPagos = new Set<string>(pendientes);
   for (const p of pagosRes.data ?? []) if (p.venta_id) ventasConPagos.add(p.venta_id as string);
 
   let ingresosTot = 0, costosTot = 0, gastosTot = 0, nominaTot = 0, capexTot = 0;
@@ -716,7 +723,7 @@ export async function getDashboardData(): Promise<{
   fuenteOperacion: FuenteOperacion;
 }> {
   const sb = supabaseAdmin();
-  const [vRes, eRes, cRes, pRes, iRes, nRes, prRes, equipoRes, ajustesRes] = await Promise.all([
+  const [vRes, eRes, cRes, pRes, iRes, nRes, prRes, equipoRes, ajustesRes, pendientes] = await Promise.all([
     sb.from("ventas").select("id, fecha, total_mxn, costo_extra, canal, tipo, beat_nombre, contactos(nombre)").limit(5000),
     sb.from("egresos").select("fecha, total_mxn, es_capex, categoria, proveedor, descripcion").limit(5000),
     sb.from("contactos").select("created_at, etapa, origen, ltv, nombre").is("merged_into", null).limit(5000),
@@ -728,6 +735,7 @@ export async function getDashboardData(): Promise<{
     sb.from("equipo").select("id, nombre, rol, pago_base, periodicidad, activo"),
     // Ajustes de las bolsas (supabase-bolsas.sql). Sin la tabla → valores por defecto.
     sb.from("finanzas_ajustes").select("*").eq("id", 1).maybeSingle(),
+    ventasPagoPendiente(sb),
   ]);
 
   // Pagos por venta (si la tabla no existe, queda vacío → todo se cobra al 100%).
@@ -755,8 +763,9 @@ export async function getDashboardData(): Promise<{
     if (pagos && pagos.length) {
       // Base efectivo: cada pago cuenta como ingreso en SU fecha.
       for (const p of pagos) if (p.fecha) ingresos.push({ fecha: p.fecha, monto: p.monto, canal, tipo, beat_nombre, cliente });
-    } else if (v.fecha) {
-      // Sin pagos = cobrada al 100% en la fecha de la venta (instantáneo/histórico).
+    } else if (v.fecha && !pendientes.has(v.id as string)) {
+      // Sin pagos = cobrada al 100% en la fecha de la venta (instantáneo/histórico),
+      // salvo que esté marcada como "no ha pagado nada".
       ingresos.push({ fecha: v.fecha as string, monto: total, canal, tipo, beat_nombre, cliente });
     }
   }
@@ -808,6 +817,7 @@ export async function getDashboardData(): Promise<{
   const fuenteOperacion = armarFuente({
     ventas: vRes.data ?? [], pagos: pRes.data ?? [], ingresos: iRes.data ?? [], egresos: eRes.data ?? [],
     nomina: nRes.data ?? [], equipo: equipoRes.data ?? [], ajustes: ajustesDeFila(ajustesRes.data as FilaLibre | null),
+    pendientes,
   });
 
   return { ventas, ingresos, egresos, contactos, proyectos, fuenteOperacion };
@@ -960,7 +970,7 @@ export async function getEquipoActivo(): Promise<{ id: string; nombre: string; e
 
 export async function getProyectos(): Promise<Proyecto[]> {
   const sb = supabaseAdmin();
-  const [provRes, tareasRes, equipoRes, ventasRes, pagosRes, subtareasRes, postsRes, entregaRes, colaRes] = await Promise.all([
+  const [provRes, tareasRes, equipoRes, ventasRes, pagosRes, subtareasRes, postsRes, entregaRes, colaRes, pendientes] = await Promise.all([
     sb.from("proyectos").select("*, contactos(nombre)").order("created_at", { ascending: false }).limit(1000),
     conRespaldo(
       // `compas` es columna nueva (supabase-compas.sql); las del cliente, de supabase-detalles-cliente.sql.
@@ -982,6 +992,7 @@ export async function getProyectos(): Promise<Proyecto[]> {
     sb.from("render_jobs").select("id, proyecto_id, tarea_id, tipo, estado, compartir, drive_urls, opciones, created_at")
       .in("tipo", ["entregables", "stems"]).not("opciones", "is", null).order("created_at", { ascending: false }).limit(1000),
     sb.from("render_jobs").select("id, estado, created_at").in("estado", EN_VUELO_RENDER),
+    ventasPagoPendiente(sb),
   ]);
   const mapaEntregas = mapaDeEntregas(entregaRes.data ?? [], colaRes.data ?? []);
 
@@ -1023,7 +1034,8 @@ export async function getProyectos(): Promise<Proyecto[]> {
     if (v.fecha) ventaFechaMap.set(v.id as string, v.fecha as string);
   }
   const cobradoPorVenta = new Map<string, number>();
-  const tienePagos = new Set<string>();
+  // "No ha pagado nada" = con pagos por $0: saldo del total, sin el atajo de "ya pagó completa".
+  const tienePagos = new Set<string>(pendientes);
   for (const p of pagosRes.data ?? []) {
     const id = p.venta_id as string;
     if (!id) continue;
@@ -1246,7 +1258,7 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
   const ventaId = (p.venta_id as string | null) ?? null;
   const cotizacionId = (p.cotizacion_id as string | null) ?? null;
 
-  const [tareasRes, equipoRes, ventaRes, contratosRes, cotizacionRes, renderJobsRes, renderInvRes, actividadRes, postsRes, referencia] = await Promise.all([
+  const [tareasRes, equipoRes, ventaRes, pendientesFicha, contratosRes, cotizacionRes, renderJobsRes, renderInvRes, actividadRes, postsRes, referencia] = await Promise.all([
     conRespaldo(
       () => sb.from("proyecto_tareas").select(`${COLS_TAREA}, paso, compas, ${COLS_TAREA_CLIENTE}`).eq("proyecto_id", id).order("orden", { ascending: true }),
       () => sb.from("proyecto_tareas").select(`${COLS_TAREA}, paso, compas`).eq("proyecto_id", id).order("orden", { ascending: true }),
@@ -1257,6 +1269,8 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
     ventaId
       ? sb.from("ventas").select("id, total_mxn, fecha, moneda").eq("id", ventaId).single()
       : Promise.resolve({ data: null as { id: string; total_mxn: number; fecha: string | null; moneda: string | null } | null }),
+    // Aparte de la venta: si `pago_pendiente` no existe, no tumba la ficha.
+    ventaId ? ventasPagoPendiente(sb) : Promise.resolve(new Set<string>()),
     sb.from("contratos").select("id, folio, concepto, estado, monto, moneda, created_at").eq("proyecto_id", id).order("created_at", { ascending: false }),
     cotizacionId
       ? sb.from("cotizaciones").select("id, folio, estado, created_at").eq("id", cotizacionId).single()
@@ -1367,7 +1381,9 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
     id: pg.id as string, fecha: pg.fecha as string, monto_mxn: Number(pg.monto_mxn) || 0,
     medio_pago: (pg.medio_pago as string | null) ?? null, tipo: (pg.tipo as string | null) ?? null,
   }));
-  const cobrado = pagos.length ? pagos.reduce((a, pg) => a + pg.monto_mxn, 0) : ventaTotal;
+  // Sin pagos = cobrada, salvo que esté marcada como "no ha pagado nada".
+  const noHaPagado = Boolean(ventaId && pendientesFicha.has(ventaId));
+  const cobrado = pagos.length || noHaPagado ? pagos.reduce((a, pg) => a + pg.monto_mxn, 0) : ventaTotal;
   const ventaSaldo = Math.max(0, ventaTotal - cobrado);
 
   const rid = (p.responsable_id as string | null) ?? null;
@@ -1403,7 +1419,7 @@ export async function getProyectoDetalle(id: string, esAdmin = false): Promise<P
     titulo: p.titulo as string, tipo: p.tipo as string | null, estado: p.estado as string, prioridad: (p.prioridad as string) || "media",
     contacto: contactoRaw?.nombre ?? null, contacto_id: (p.contacto_id as string | null) ?? null,
     venta_id: ventaId, ventaTotal, ventaSaldo,
-    ventaSinPagos: Boolean(venta) && pagos.length === 0,
+    ventaSinPagos: Boolean(venta) && pagos.length === 0 && !noHaPagado,
     responsable_id: rid, responsable: rid ? equipoMap.get(rid) ?? null : null,
     responsables: respIds, responsablesNombres: respNombres,
     fecha_inicio: p.fecha_inicio as string | null, fecha_entrega: fechaEntrega,

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getFullAdminEmail } from "@/lib/supabase/auth-server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { normalizarMedio } from "@/lib/medios-pago";
+import { ventasPagoPendiente } from "@/lib/pago-pendiente";
 
 export const dynamic = "force-dynamic";
 
@@ -26,20 +27,22 @@ export async function GET(req: NextRequest) {
   const desde = `${anio}-01-01`, hasta = `${anio}-12-31`;
   const sb = supabaseAdmin();
 
-  const [ventasRes, pagosRes, ingresosRes, egresosRes, nominaRes, repartosRes] = await Promise.all([
+  const [ventasRes, pagosRes, ingresosRes, egresosRes, nominaRes, repartosRes, pendientes] = await Promise.all([
     sb.from("ventas").select("id, folio, fecha, total_mxn, canal, tipo, beat_nombre, medio_pago, contactos(nombre)").limit(5000),
     sb.from("pagos").select("venta_id, fecha, monto_mxn, tipo, medio_pago").limit(5000),
     sb.from("ingresos").select("folio, fecha, fuente, concepto, monto_mxn").gte("fecha", desde).lte("fecha", hasta).limit(5000),
     sb.from("egresos").select("folio, fecha, categoria, proveedor, descripcion, total_mxn, es_capex").gte("fecha", desde).lte("fecha", hasta).limit(5000),
     sb.from("nomina").select("periodo_inicio, monto, tipo, equipo(nombre)").gte("periodo_inicio", desde).lte("periodo_inicio", hasta).limit(5000),
     sb.from("repartos").select("periodo, notas, reparto_socio(monto, fecha_pago, equipo(nombre))").limit(500),
+    ventasPagoPendiente(sb),
   ]);
 
   const filas: Fila[] = [];
   const enAnio = (f: string | null | undefined) => !!f && f >= desde && f <= hasta;
 
   const ventas = new Map<string, Fila>((ventasRes.data ?? []).map((v) => [v.id as string, v]));
-  const conPagos = new Set((pagosRes.data ?? []).map((p) => p.venta_id as string));
+  // Las marcadas "no ha pagado nada" no son cobro: no entró dinero.
+  const conPagos = new Set([...(pagosRes.data ?? []).map((p) => p.venta_id as string), ...pendientes]);
   for (const p of pagosRes.data ?? []) {
     if (!enAnio(p.fecha)) continue;
     const v = ventas.get(p.venta_id as string);

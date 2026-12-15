@@ -1,5 +1,6 @@
 import { nivelDe, creditoDeAhorro, DIAS_VIGENCIA_CREDITO, type Nivel } from "@/lib/fidelidad";
 import { emailsDeCliente } from "@/lib/cuenta-cliente";
+import { ventasPagoPendiente } from "@/lib/pago-pendiente";
 
 /**
  * Capa de datos de fidelidad. Todo best-effort: un fallo aquí nunca debe tumbar
@@ -129,10 +130,15 @@ export async function sincronizarFidelidadVenta(sb: SB, ventaId: string | null |
       .single();
     if (error || !venta) return;
 
-    const { data: pagos } = await sb.from("pagos").select("monto_mxn").eq("venta_id", ventaId);
+    const [{ data: pagos }, pendientes] = await Promise.all([
+      sb.from("pagos").select("monto_mxn").eq("venta_id", ventaId),
+      ventasPagoPendiente(sb),
+    ]);
     const cobrado = (pagos ?? []).reduce((a: number, p: { monto_mxn: number }) => a + (Number(p.monto_mxn) || 0), 0);
     const total = Number(venta.total_mxn) || 0;
-    const completa = (pagos ?? []).length === 0 || cobrado >= total - 0.5;
+    // Sin pagos = completa, salvo que esté marcada "no ha pagado nada".
+    const sinPagosAsumida = (pagos ?? []).length === 0 && !pendientes.has(ventaId);
+    const completa = sinPagosAsumida || cobrado >= total - 0.5;
     const yaContada = !!venta.fidelidad_contada;
 
     if (completa && !yaContada) {

@@ -220,13 +220,20 @@ export async function DELETE(req: NextRequest) {
 
   const otros = await cobradoSin(sb, ventaId);
   const total = Number(v?.total_mxn) || 0;
-  await sincronizarFidelidadVenta(sb, ventaId);
 
-  // OJO: una venta SIN NINGÚN pago se considera cobrada al 100% (así se
-  // capturaron las históricas y las de cobro instantáneo). Por eso borrar el
-  // último pago no deja la venta "sin cobrar" sino "liquidada" — al revés de lo
-  // que uno esperaría. Se avisa para que nadie lo descubra por accidente.
-  const sinPagos = otros === 0;
+  // Una venta SIN NINGÚN pago se da por cobrada al 100% (así se capturaron las
+  // históricas y las de cobro instantáneo). Pero quien borra el ÚNICO pago lo
+  // hace porque no se cobró (I0146: era el finiquito de otra venta), así que la
+  // venta queda marcada "no ha pagado nada" y debe el total (lib/pago-pendiente.ts).
+  const { count: quedan } = await sb.from("pagos").select("id", { count: "exact", head: true }).eq("venta_id", ventaId);
+  const sinPagos = (quedan ?? 0) === 0;
+  let marcada = false;
+  if (sinPagos) {
+    const { error: errMarca } = await sb.from("ventas").update({ pago_pendiente: true }).eq("id", ventaId);
+    marcada = !errMarca;
+  }
+  await sincronizarFidelidadVenta(sb, ventaId);
+  const saldo = sinPagos && marcada ? total : Math.max(0, total - otros);
 
   try {
     const quien = await nombreDeActor(sb, actor);
@@ -234,11 +241,15 @@ export async function DELETE(req: NextRequest) {
       tipo: "pago_eliminado",
       titulo:
         `${quien} eliminó un pago de ${peso(pago.monto_mxn)} en ${v?.folio ?? "una venta"}` +
-        (sinPagos ? " (era el único: la venta vuelve a contar como cobrada al 100%)" : ` · saldo ${peso(Math.max(0, total - otros))}`),
+        (sinPagos && marcada
+          ? ` (era el único: queda como que no ha pagado · debe ${peso(total)})`
+          : sinPagos
+            ? " (era el único: la venta vuelve a contar como cobrada al 100%)"
+            : ` · saldo ${peso(saldo)}`),
       actor, entidad: "pago", entidad_id: ventaId, entidad_nombre: (v?.folio as string) ?? null,
-      meta: { monto_mxn: pago.monto_mxn, sinPagos },
+      meta: { monto_mxn: pago.monto_mxn, sinPagos, pagoPendiente: marcada },
     });
   } catch { /* bitácora best-effort */ }
 
-  return NextResponse.json({ ok: true, saldo: Math.max(0, total - otros), sinPagos });
+  return NextResponse.json({ ok: true, saldo, sinPagos, pagoPendiente: marcada });
 }
