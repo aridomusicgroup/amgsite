@@ -57,9 +57,17 @@ function Renglon({ t, hoy, onHecha, onManana }: {
           type="button"
           onClick={onManana}
           aria-label={`Pasar a mañana: ${t.titulo}`}
-          className="shrink-0 cursor-pointer rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-white/60 transition-colors hover:border-white/25 hover:text-white"
+          className="group relative shrink-0 cursor-pointer rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-white/60 transition-colors hover:border-white/25 hover:text-white"
         >
           Mañana
+          {/* Guiño al que pospone. A la izquierda y no arriba: la tarjeta recorta (overflow-hidden) lo que sale por arriba
+              en la primera fila. En Tailwind v4 group-hover sólo aplica con mouse, así que en el celular no se queda pegado. */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute right-full top-1/2 mr-2 -translate-y-1/2 translate-x-1 whitespace-nowrap rounded-md border border-white/10 bg-lgb-dark px-2 py-1 text-[11px] italic text-white/70 opacity-0 shadow-md shadow-black/20 transition duration-200 group-hover:translate-x-0 group-hover:opacity-100 group-hover:delay-300 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
+          >
+            mañana, <span className="text-white/50">mañana,</span> <span className="text-white/35">mañana…</span>
+          </span>
         </button>
       </div>
       {/* A todo el ancho (también bajo "Mañana"): en la columna del título los avisos no cabían en el celular. */}
