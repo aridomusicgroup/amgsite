@@ -147,6 +147,24 @@ body {
 .hide-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 
+/* ── Campos que se salían de su caja en el iPhone ──
+   1) Safari de iOS le da a los campos de fecha un ancho propio que ignora el
+      width:100% → la caja de "Fecha"/"Entrega" se salía por la derecha.
+   2) En una fila flex, un input/select no se encoge por debajo de su ancho
+      natural (min-width:auto); un select con opciones largas ("Paquete … — $6,000")
+      empujaba la fila fuera de la pantalla.
+   En @layer base para que cualquier min-w-* / w-* de Tailwind siga mandando. */
+@layer base {
+  input, select, textarea { min-width: 0; max-width: 100%; }
+  input[type="date"], input[type="datetime-local"], input[type="time"],
+  input[type="month"], input[type="week"] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  /* Sin la apariencia nativa iOS centra la fecha y, vacía, la caja se aplasta. */
+  input::-webkit-date-and-time-value { text-align: left; min-height: 1.25em; }
+}
+
 /* ── Admin: inputs ── */
 .input {
   width: 100%;

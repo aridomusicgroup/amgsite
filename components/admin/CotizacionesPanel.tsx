@@ -680,7 +680,7 @@ function ItemsEditor({ items, onChange, moneda, diseno = [] }: {
             if (opt) add(opt.label, opt.price);
             e.target.value = "";
           }}
-          className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white/80 cursor-pointer"
+          className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white/80 cursor-pointer"
         >
           <option value="" disabled>+ Agregar del catálogo…</option>
           {["Paquetes", "Instrumentos", "Estudio", ...(diseno.length ? ["Diseño"] : [])].map((g) => (
@@ -691,7 +691,7 @@ function ItemsEditor({ items, onChange, moneda, diseno = [] }: {
             </optgroup>
           ))}
         </select>
-        <button type="button" onClick={() => add()} className="flex items-center gap-1 bg-white/5 hover:bg-white/10 text-white/70 px-3 py-2 rounded-lg text-sm cursor-pointer">
+        <button type="button" onClick={() => add()} className="shrink-0 flex items-center gap-1 bg-white/5 hover:bg-white/10 text-white/70 px-3 py-2 rounded-lg text-sm cursor-pointer whitespace-nowrap">
           <Plus size={14} /> Libre
         </button>
       </div>
@@ -708,7 +708,7 @@ function ItemsEditor({ items, onChange, moneda, diseno = [] }: {
                   value={it.label}
                   onChange={(e) => update(i, { label: e.target.value })}
                   placeholder="Concepto"
-                  className="flex-1 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-sm"
+                  className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-2.5 py-1.5 text-sm"
                 />
                 <input
                   type="number" min={1} value={it.qty}
