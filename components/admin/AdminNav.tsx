@@ -55,6 +55,12 @@ const VISTO_KEY = "arido-actividad-visto";
 /** La sección de REAPER: junto a ella va la onda de renders en curso. */
 const REAPER = "/admin/dev-logs";
 
+/** Cada botón de la barra del celular: ancho fijo = 1/--por-vista del ancho
+ *  útil (la pantalla menos el px-2 de la barra) y se imanta por su borde. */
+const BOTON_MOVIL =
+  "flex flex-col items-center gap-1 px-0.5 py-1.5 rounded-xl text-[11px] shrink-0 snap-start " +
+  "w-[calc((100vw-1rem)/var(--por-vista))]";
+
 /** Respaldo del avatar cuando la persona todavía no sube foto. */
 function inicialesDe(nombre: string | null | undefined, email: string): string {
   const base = (nombre || "").trim() || email.split("@")[0];
@@ -315,9 +321,14 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
 
       {/* Barra inferior móvil (scrollable: caben todas las secciones).
           El padding inferior respeta el "safe area" del iPhone para que la barra
-          suba y no choque con la barra de gestos/home indicator. */}
+          suba y no choque con la barra de gestos/home indicator.
+          Imán: cada botón mide exactamente 1/--por-vista del ancho útil y se
+          engancha al borde izquierdo (scroll-snap mandatory). Como todos miden
+          igual y el tope derecho también cae en múltiplo exacto, al soltar el
+          dedo NUNCA queda un icono partido. La desaceleración la pone el propio
+          sistema (en iOS es la misma curva de sus apps). */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-lgb-dark border-t border-white/10 flex items-center gap-1.5 overflow-x-auto hide-scrollbar px-2 pt-2"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-lgb-dark border-t border-white/10 flex items-center overflow-x-auto overscroll-x-contain hide-scrollbar px-2 pt-2 snap-x snap-mandatory scroll-px-2 [--por-vista:5] min-[520px]:[--por-vista:6] min-[640px]:[--por-vista:7]"
         style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.6rem)" }}
       >
         {links.map((l) => {
@@ -328,17 +339,18 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
               key={l.href}
               href={l.href}
               {...animIcono}
-              className={`relative flex flex-col items-center gap-1 px-3.5 py-1.5 rounded-xl text-[11px] shrink-0 ${
+              className={`relative ${BOTON_MOVIL} ${
                 active ? "text-lgb-red bg-lgb-red/10" : "text-white/45"
               }`}
             >
               <Icon size={23} data-ico={l.ico} />
-              {l.label}
+              <span className="max-w-full truncate">{l.label}</span>
+              {/* Pegados al icono (el botón ahora es más ancho que él). */}
               {l.href === "/admin/produccion" && hayNovedades && (
-                <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-lgb-red" />
+                <span className="absolute top-1 left-[calc(50%+7px)] w-2 h-2 rounded-full bg-lgb-red" />
               )}
               {l.href === REAPER && renders && (
-                <IndicadorRender r={renders} chico className="absolute top-1.5 right-1.5" />
+                <IndicadorRender r={renders} chico className="absolute top-1.5 left-[calc(50%+6px)]" />
               )}
             </Link>
           );
@@ -348,7 +360,7 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
           target="_blank"
           rel="noopener noreferrer"
           {...animIcono}
-          className="flex flex-col items-center gap-1 px-3.5 py-1.5 rounded-xl text-[11px] text-white/45 shrink-0"
+          className={`${BOTON_MOVIL} text-white/45`}
         >
           <Bot size={23} data-ico="chatbot" />
           Chatbot
@@ -356,10 +368,10 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
         <button
           onClick={logout}
           {...animIcono}
-          className="flex flex-col items-center gap-1 px-3.5 py-1.5 rounded-xl text-white/45 cursor-pointer shrink-0"
+          className={`${BOTON_MOVIL} text-white/45 cursor-pointer`}
         >
           <LogOut size={23} data-ico="salir" />
-          <span className="text-[11px]">Salir</span>
+          <span>Salir</span>
         </button>
       </nav>
     </>
