@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Pencil, Trash2, Copy, Plus } from "lucide-react";
+import { Pencil, Trash2, Plus } from "lucide-react";
 import { SERVICIO_MEZCLA_VOCES, urlAgregarServicio } from "@/lib/agregar-servicio";
 import { TIPO_PROYECTO_MEZCLA_VOCES } from "@/lib/mezcla-voces";
 import { useRealtimeRefresh } from "@/lib/useRealtimeRefresh";
@@ -89,14 +89,13 @@ export function ProyectoDetalle({ proyecto, equipo, ventas, isAdmin, recordatori
 
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [duplicando, setDuplicando] = useState(false);
   const [moviendo, setMoviendo] = useState(false);
 
   /**
    * Mover de etapa y abrir ronda de revisión.
    *
    * Son las dos acciones centrales del kanban y aquí no existían: se podía
-   * editar, duplicar y borrar el proyecto, pero para pasarlo de "Cola" a
+   * editar y borrar el proyecto, pero para pasarlo de "Cola" a
    * "Producción" había que regresar al tablero.
    */
   const patch = async (body: Record<string, unknown>) => {
@@ -128,30 +127,13 @@ export function ProyectoDetalle({ proyecto, equipo, ventas, isAdmin, recordatori
     && !!proyecto.tipo && MUSICA_TIPOS.includes(proyecto.tipo)
     && !["ep", "album", TIPO_PROYECTO_MEZCLA_VOCES].includes(proyecto.tipo);
 
-  const duplicar = async () => {
-    setDuplicando(true);
-    try {
-      const r = await fetch("/api/admin/proyectos", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          titulo: `${proyecto.titulo} (copia)`, clase: proyecto.clase, tipo: proyecto.tipo,
-          brief: proyecto.brief, responsables: proyecto.responsables,
-        }),
-      });
-      if (r.ok) { toast("✓ Proyecto duplicado — revísalo en Producción"); router.push("/admin/produccion"); }
-      else toast("⚠️ No se pudo duplicar");
-    } finally {
-      setDuplicando(false);
-    }
-  };
-
   return (
     <div>
       <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`w-2 h-2 rounded-full shrink-0 ${PRIOR_DOT[proyecto.prioridad] ?? "bg-white/30"}`} title={`Prioridad ${PRIORIDAD_LABEL[proyecto.prioridad]}`} />
-            <h1 className="font-coolvetica text-2xl sm:text-3xl text-white truncate">{proyecto.titulo}</h1>
+            <h1 className="font-coolvetica text-2xl sm:text-3xl text-white truncate min-w-0">{proyecto.titulo}</h1>
           </div>
           <div className="flex items-center gap-2 mt-1.5 flex-wrap text-xs text-white/40">
             {proyecto.folio && <span>{proyecto.folio}</span>}
@@ -177,7 +159,9 @@ export function ProyectoDetalle({ proyecto, equipo, ventas, isAdmin, recordatori
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+        {/* Sin shrink-0: con él la fila medía lo que todos sus botones juntos y
+            en el iPhone estiraba la página entera (Eliminar cortado, franja a la derecha). */}
+        <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
           {/* Etapa: la acción de todos los días, no escondida en "Editar" */}
           <select value={proyecto.estado} disabled={moviendo} onChange={(e) => patch({ estado: e.target.value })}
             title="Mover de etapa"
@@ -200,9 +184,6 @@ export function ProyectoDetalle({ proyecto, equipo, ventas, isAdmin, recordatori
           )}
           <button onClick={() => setEditOpen(true)} className="flex items-center gap-1.5 bg-white/8 hover:bg-white/15 text-white px-3 py-1.5 rounded-lg text-xs">
             <Pencil size={13} /> Editar
-          </button>
-          <button onClick={duplicar} disabled={duplicando} className="flex items-center gap-1.5 bg-white/8 hover:bg-white/15 text-white px-3 py-1.5 rounded-lg text-xs disabled:opacity-50">
-            <Copy size={13} /> Duplicar
           </button>
           {isAdmin && (
             <button onClick={() => setDeleteOpen(true)} className="flex items-center gap-1.5 bg-red-500/10 hover:bg-red-500/20 text-red-300 px-3 py-1.5 rounded-lg text-xs">
