@@ -38,7 +38,7 @@ const TOQUE_QUE_HACE: Record<number, string> = {
 export function CobranzaPanel() {
   const router = useRouter();
   const [lista, setLista] = useState<Deudor[] | null>(null);
-  const [abierto, setAbierto] = useState(true);
+  const [abierto, setAbierto] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [previa, setPrevia] = useState<{ d: Deudor; toque: number; subject: string; html: string } | null>(null);
 
@@ -56,6 +56,8 @@ export function CobranzaPanel() {
   const hayLista = Boolean(lista?.length);
   useEffect(() => {
     if (hayLista && window.location.hash === "#cobranza") {
+      // Cerrado por default; sólo se abre solo cuando vienes a buscarlo.
+      setAbierto(true);
       document.getElementById("cobranza")?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [hayLista]);

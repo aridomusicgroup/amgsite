@@ -31,7 +31,7 @@ const anillo = (d: number) =>
  * no se cobra. Dentro de la misma cubeta de edad sí manda el monto.
  */
 export function CarteraPanel({ contactos }: { contactos: Contacto[] }) {
-  const [abierto, setAbierto] = useState(true);
+  const [abierto, setAbierto] = useState(false);
 
   const deudores = useMemo(
     () =>
