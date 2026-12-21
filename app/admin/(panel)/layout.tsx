@@ -1,4 +1,3 @@
-import type { Metadata, Viewport } from "next";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { LOGO_COOKIE, leerLogoGuardado } from "@/lib/logo-versiones";
@@ -14,12 +13,7 @@ import { PrefsApplier } from "@/components/admin/PrefsApplier";
 import { NotificacionRouter } from "@/components/admin/NotificacionRouter";
 import { DiagnosticoScroll } from "@/components/admin/DiagnosticoScroll";
 
-// PWA: manifest + comportamiento de app instalada en iOS (para el push).
-export const metadata: Metadata = {
-  manifest: "/manifest.webmanifest",
-  appleWebApp: { capable: true, title: "ARIDO", statusBarStyle: "black-translucent" },
-};
-export const viewport: Viewport = { themeColor: "#0a0a0a" };
+// PWA (manifest, ícono de iPhone): en app/admin/layout.tsx, para que el login también lo tenga.
 
 /** Layout protegido: solo entra quien tenga sesión y esté autorizado. */
 export default async function PanelLayout({
