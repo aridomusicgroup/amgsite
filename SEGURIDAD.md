@@ -31,6 +31,13 @@ Por seguridad, regenéralas (toma ~10 min) y vuelve a ponerlas en Vercel:
 - [ ] **Customer session secret** → me dices y genero uno nuevo
 *(La `STRIPE_SECRET_KEY` no se compartió completa; rotarla es opcional.)*
 
+> **Antes de rotar Stripe o Supabase — enlaces de correo.** Los enlaces de "pagar saldo" y de descarga de beats que ya salieron por correo no caducan y se firman con una llave (ver `lib/firma-enlaces.ts`). Si rotas la llave que los firmó, esos enlaces dejan de servir.
+> 1. **Una sola vez:** crea `LINK_SIGNING_SECRET` en Vercel (mín. 32 caracteres, aleatorio; ver `.env.example`) y redespliega. Desde ahí los enlaces NUEVOS ya no dependen de Stripe ni de Supabase, y los viejos siguen sirviendo.
+> 2. **Antes de rotar** `STRIPE_SECRET_KEY` o `SUPABASE_SERVICE_ROLE_KEY`: copia el valor actual a `LINK_SIGNING_SECRET_PREVIOUS` (varios, separados por comas), redespliega y entonces sí rota.
+> 3. Para rotar el propio `LINK_SIGNING_SECRET`: pasa el valor actual a `..._PREVIOUS` y pon el nuevo en `LINK_SIGNING_SECRET`.
+>
+> Un valor en `..._PREVIOUS` sólo verifica, nunca firma. Si una llave se filtró, quitarla de ahí invalida los enlaces que firmó (el costo es que esos correos viejos dejan de abrir).
+
 ### 3. Cloudflare (puedo hacerlo contigo)
 - [ ] SSL/TLS → modo **Full (strict)**
 - [ ] **Always Use HTTPS** activado

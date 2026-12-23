@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "crypto";
+import { firmarEnlace, llavesDeEntorno, verificarEnlace } from "@/lib/firma-enlaces";
 
 /**
  * Enlace de pago del saldo que NO caduca.
@@ -14,26 +14,22 @@ import { createHmac, timingSafeEqual } from "crypto";
  *
  * La firma es un HMAC del id de la venta. Sólo sirve para PAGAR el saldo de esa
  * venta, que es inofensivo; no abre nada más.
+ *
+ * Se firma con `LINK_SIGNING_SECRET` (ver `firma-enlaces.ts`). La llave de Stripe
+ * ya sólo se usa para reconocer los enlaces enviados antes de que existiera.
  */
-const clave = (): string | null => {
-  const k = process.env.STRIPE_SECRET_KEY;
-  return k ? `arido-pago-saldo:${k}` : null;
-};
+const PROPOSITO = "arido-pago-saldo";
+const LARGO_FIRMA = 32;
 
-const firma = (ventaId: string, k: string) =>
-  createHmac("sha256", k).update(ventaId).digest("base64url").slice(0, 32);
+const llaves = () => llavesDeEntorno(process.env, [process.env.STRIPE_SECRET_KEY]);
 
 export function tokenDePago(ventaId: string): string | null {
-  const k = clave();
-  return k ? `${ventaId}.${firma(ventaId, k)}` : null;
+  const firma = firmarEnlace(PROPOSITO, ventaId, llaves(), LARGO_FIRMA);
+  return firma ? `${ventaId}.${firma}` : null;
 }
 
 export function ventaDeToken(token: string): string | null {
-  const k = clave();
-  const [ventaId, f] = String(token || "").split(".");
-  if (!k || !ventaId || !f || !/^[0-9a-f-]{36}$/i.test(ventaId)) return null;
-  const esperada = Buffer.from(firma(ventaId, k));
-  const recibida = Buffer.from(f);
-  if (esperada.length !== recibida.length || !timingSafeEqual(esperada, recibida)) return null;
-  return ventaId;
+  const [ventaId, firma] = String(token || "").split(".");
+  if (!ventaId || !firma || !/^[0-9a-f-]{36}$/i.test(ventaId)) return null;
+  return verificarEnlace(PROPOSITO, ventaId, firma, llaves(), LARGO_FIRMA) ? ventaId : null;
 }

@@ -58,6 +58,8 @@ En cada venta (beat o servicio), automáticamente:
 | `SUPABASE_URL` | Supabase → Settings → API |
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API (service_role) |
 | `RESEND_API_KEY` | Resend → API Keys |
+| `LINK_SIGNING_SECRET` | Secreto propio que firma los enlaces de correo (pago de saldo y descarga de beats). Opcional: vacío = se firman con las llaves de Stripe / Supabase como antes. Ver SEGURIDAD.md |
+| `LINK_SIGNING_SECRET_PREVIOUS` | Secretos viejos (separados por comas) que sólo verifican, para rotar sin romper enlaces ya enviados |
 
 ## Fase B — admin.aridomusicgroup.com ✅ DESPLEGADA
 

@@ -1,5 +1,4 @@
 import "server-only";
-import { createHmac, timingSafeEqual } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import driveLinks from "@/data/drive-links.json";
 import rawBeats from "@/data/beats-beatstars.json";
@@ -8,6 +7,7 @@ import { cleanTitle } from "@/lib/beatstars";
 import { EXCLUSIVE_DIRECT_PRICE } from "@/lib/exclusive";
 import { overridesCarpetas } from "@/lib/beat-carpetas";
 import { licenciaDeRenglonPuro, licenciaPorMontoPuro } from "@/lib/licencia-renglon";
+import { firmarEnlace, llavesDeEntorno, verificarEnlace } from "@/lib/firma-enlaces";
 
 /**
  * Descarga de un beat comprado en el sitio.
@@ -105,31 +105,27 @@ export function itemsOrdenados<T extends { description: string; amount: number }
   return [...items].sort((a, b) => a.description.localeCompare(b.description) || a.amount - b.amount);
 }
 
-const secreto = (): string | null => {
-  const k = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  return k ? `arido-descarga-beat:${k}` : null;
-};
+// Se firma con `LINK_SIGNING_SECRET` (ver `firma-enlaces.ts`). La llave de Supabase
+// ya sólo se usa para reconocer los enlaces enviados antes de que existiera.
+const PROPOSITO_DESCARGA = "arido-descarga-beat";
+const LARGO_FIRMA = 24;
 
-const firma = (datos: string, k: string) => createHmac("sha256", k).update(datos).digest("base64url").slice(0, 24);
+const llaves = () => llavesDeEntorno(process.env, [process.env.SUPABASE_SERVICE_ROLE_KEY]);
 
 export function tokenDescarga(orderId: string, idx: number, formato: Formato): string | null {
-  const k = secreto();
-  if (!k) return null;
   const datos = `${orderId}.${idx}.${formato}`;
-  return `${datos}.${firma(datos, k)}`;
+  const firma = firmarEnlace(PROPOSITO_DESCARGA, datos, llaves(), LARGO_FIRMA);
+  return firma ? `${datos}.${firma}` : null;
 }
 
 export function leerTokenDescarga(token: string): { orderId: string; idx: number; formato: Formato } | null {
-  const k = secreto();
   const partes = String(token || "").split(".");
-  if (!k || partes.length !== 4) return null;
-  const [orderId, i, formato, f] = partes;
+  if (partes.length !== 4) return null;
+  const [orderId, i, formato, firma] = partes;
   const idx = Number(i);
   if (!/^[0-9a-f-]{36}$/i.test(orderId) || !Number.isInteger(idx) || idx < 0) return null;
   if (!(DIRECTOS as readonly string[]).includes(formato)) return null;
-  const esperada = Buffer.from(firma(`${orderId}.${idx}.${formato}`, k));
-  const recibida = Buffer.from(f);
-  if (esperada.length !== recibida.length || !timingSafeEqual(esperada, recibida)) return null;
+  if (!verificarEnlace(PROPOSITO_DESCARGA, `${orderId}.${idx}.${formato}`, firma, llaves(), LARGO_FIRMA)) return null;
   return { orderId, idx, formato: formato as Formato };
 }
 
