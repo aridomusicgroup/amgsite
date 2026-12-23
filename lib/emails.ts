@@ -104,6 +104,7 @@ export function customerOrderEmail(d: OrderEmailData): { subject: string; html: 
           )
           .join("")}
         <p style="color:#888;font-size:12px;margin:8px 0 0;">Guarda este correo: tus enlaces seguirán funcionando. Tu certificado de licencia va adjunto en este correo (PDF). 📄</p>
+        <p style="color:#888;font-size:12px;line-height:1.6;margin:12px 0 0;">También los tienes en tu portal: <a href="https://aridomusicgroup.com/cuenta" style="color:#c42f42;">aridomusicgroup.com/cuenta</a>. Si es tu primera vez, pide ahí el enlace para crear tu contraseña con este mismo correo.</p>
       </td></tr>`
       : "";
 
