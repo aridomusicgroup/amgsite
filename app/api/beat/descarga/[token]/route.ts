@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase/admin";
-import { hijosDeCarpetas } from "@/lib/drive-api";
+import { descargarArchivo, findSubfolders, hijosDeCarpetas, type HijoDrive } from "@/lib/drive-api";
 import {
   carpetaDe,
-  carpetaUrl,
   itemsOrdenados,
   leerTokenDescarga,
   licenciaDeRenglon,
@@ -12,6 +11,7 @@ import {
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+export const maxDuration = 300;
 
 type Props = { params: Promise<{ token: string }> };
 
@@ -23,15 +23,49 @@ const noDisponible = () =>
     headers: { "content-type": "text/plain; charset=utf-8" },
   });
 
+const fallo = () =>
+  new NextResponse("No pudimos preparar tu descarga. Escríbenos y te mandamos tu beat enseguida.", {
+    status: 502,
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Lista de archivos (STEMS): cada uno con su botón, sin salir del sitio. */
+function paginaLista(titulo: string, ruta: string, archivos: HijoDrive[]) {
+  const filas = archivos
+    .map((a) => `<a href="${ruta}?f=${encodeURIComponent(a.id)}">⬇ ${esc(a.name)}</a>`)
+    .join("");
+  return new NextResponse(
+    `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">` +
+      `<meta name="robots" content="noindex"><title>Tus stems</title>` +
+      `<style>body{background:#0a0a0a;color:#fff;font:15px system-ui,sans-serif;max-width:520px;margin:0 auto;padding:32px 16px}` +
+      `a{display:block;background:#c42f42;color:#fff;text-decoration:none;padding:13px 18px;border-radius:30px;margin:0 0 10px;overflow-wrap:anywhere}</style>` +
+      `<h1 style="font-size:20px">${esc(titulo)} — STEMS</h1>${filas}</html>`,
+    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
+  );
+}
+
+/** El archivo pasa en flujo (sin guardarse en memoria): un WAV pesa ~80 MB. */
+async function entregar(archivo: HijoDrive) {
+  const res = await descargarArchivo(archivo.id).catch(() => null);
+  if (!res?.ok || !res.body) return fallo();
+  const headers = new Headers({
+    "content-type": res.headers.get("content-type") ?? "application/octet-stream",
+    "content-disposition": `attachment; filename="${archivo.name.replace(/[^\x20-\x7e]|["\\]/g, "_")}"; filename*=UTF-8''${encodeURIComponent(archivo.name)}`,
+    "cache-control": "private, no-store",
+  });
+  const largo = res.headers.get("content-length");
+  if (largo) headers.set("content-length", largo);
+  return new NextResponse(res.body, { headers });
+}
+
 /**
- * Botón MP3/WAV de un beat comprado → descarga directa (ver lib/beat-descarga).
- *
- * Busca el archivo en la subcarpeta del formato y redirige a la descarga de
- * Google. Si algo falla al buscarlo (cuenta de servicio, carpeta sin archivo)
- * cae a la carpeta de ese formato, que es lo que el botón abría antes: el
- * cliente nunca se queda sin su beat.
+ * Botón de descarga de un beat comprado (ver lib/beat-descarga): lee el archivo
+ * con la cuenta de servicio y lo entrega desde el sitio. STEMS con varios
+ * archivos muestra la lista; `?f=<id>` baja uno de ellos.
  */
-export async function GET(_req: NextRequest, { params }: Props) {
+export async function GET(req: NextRequest, { params }: Props) {
   const { token } = await params;
   const t = leerTokenDescarga(token);
   if (!t) return noDisponible();
@@ -61,19 +95,28 @@ export async function GET(_req: NextRequest, { params }: Props) {
   if (!exclusive && files && !files.includes(t.formato)) return noDisponible();
 
   const carpeta = carpetaDe(await mapaDeCarpetas(sb), item.description);
-  const sub = carpeta?.subfolders?.[t.formato];
-  if (!sub) return carpeta ? NextResponse.redirect(carpetaUrl(carpeta.driveFolderId)) : noDisponible();
+  if (!carpeta) return noDisponible();
+  const sub =
+    carpeta.subfolders?.[t.formato] ??
+    (await findSubfolders(carpeta.driveFolderId).catch(() => null))?.[t.formato];
 
-  const hijos = (await hijosDeCarpetas([sub]).catch(() => null)) ?? [];
-  const archivos = hijos.filter((h) => !h.esCarpeta);
-  const archivo = archivos.find((h) => EXT[t.formato].test(h.name)) ?? archivos[0];
-  if (!archivo || !/^[\w-]{10,}$/.test(archivo.id)) return NextResponse.redirect(carpetaUrl(sub));
+  // Sin subcarpeta del formato, los archivos sueltos de la carpeta del beat.
+  const hijos = (await hijosDeCarpetas([sub ?? carpeta.driveFolderId]).catch(() => null)) ?? [];
+  let archivos = hijos.filter((h) => !h.esCarpeta);
+  if (t.formato !== "STEMS") {
+    const delFormato = archivos.filter((h) => EXT[t.formato].test(h.name));
+    archivos = (delFormato.length ? delFormato : sub ? archivos : []).slice(0, 1);
+  } else if (!sub) {
+    archivos = archivos.filter((h) => /\.(zip|rar)$/i.test(h.name));
+  }
+  if (!archivos.length) return fallo();
 
-  const destino = new URL("https://drive.usercontent.google.com/download");
-  destino.searchParams.set("id", archivo.id);
-  destino.searchParams.set("export", "download");
-  // Sin esto, un archivo de más de 100 MB muestra el aviso de "no se pudo
-  // analizar en busca de virus" en vez de bajarse.
-  destino.searchParams.set("confirm", "t");
-  return NextResponse.redirect(destino.toString(), { headers: { "cache-control": "no-store" } });
+  // `?f=` sólo puede pedir un archivo de ESTA lista: el token no abre nada más.
+  const pedido = req.nextUrl.searchParams.get("f");
+  if (pedido) {
+    const archivo = archivos.find((a) => a.id === pedido);
+    return archivo ? entregar(archivo) : noDisponible();
+  }
+  if (archivos.length === 1) return entregar(archivos[0]);
+  return paginaLista(item.description, req.nextUrl.pathname, archivos);
 }

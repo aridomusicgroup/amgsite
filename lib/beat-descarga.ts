@@ -10,22 +10,21 @@ import { overridesCarpetas } from "@/lib/beat-carpetas";
 import { licenciaDeRenglonPuro, licenciaPorMontoPuro } from "@/lib/licencia-renglon";
 
 /**
- * Descarga DIRECTA de un beat comprado en el sitio.
+ * Descarga de un beat comprado en el sitio.
  *
- * Antes cada botón (MP3, WAV) abría la carpeta de Drive y el cliente tenía que
- * encontrar el archivo y bajarlo desde ahí. Ahora el botón apunta a
- * `/api/beat/descarga/[token]`, que busca el archivo dentro de la subcarpeta de
- * la licencia y redirige a la descarga de Google: el navegador baja el archivo
- * sin abrir Drive, y el archivo no pasa por el sitio (un WAV pesa ~80 MB).
+ * Los botones apuntan a `/api/beat/descarga/[token]`, que lee el archivo de
+ * Drive con la CUENTA DE SERVICIO y se lo entrega al cliente desde el sitio. El
+ * cliente nunca ve Drive y las carpetas pueden quedarse privadas (antes se
+ * redirigía a Google y, con la carpeta cerrada, salía "no tienes acceso").
  *
- * STEMS sigue abriendo la carpeta: son muchos archivos, no uno.
+ * STEMS son varios archivos: la ruta muestra la lista, cada uno con su botón.
  *
  * El enlace va firmado (pedido + renglón + formato) para que sirva también desde
- * el correo, sin sesión. No da más de lo que ya daban las carpetas públicas.
+ * el correo, sin sesión.
  */
 
 export type Formato = "MP3" | "WAV" | "STEMS";
-export const DIRECTOS: readonly Formato[] = ["MP3", "WAV"];
+export const DIRECTOS: readonly Formato[] = ["MP3", "WAV", "STEMS"];
 
 export interface CarpetaBeat {
   driveFolderId: string;
@@ -35,7 +34,7 @@ export interface CarpetaBeat {
 export interface Descarga {
   label: string;
   url: string;
-  /** true = baja el archivo; false = abre una carpeta de Drive. */
+  /** true = pasa por el sitio; false = abre una carpeta de Drive. */
   directo: boolean;
 }
 
@@ -135,9 +134,9 @@ export function leerTokenDescarga(token: string): { orderId: string; idx: number
 }
 
 /**
- * Los botones de descarga de UN beat comprado: MP3 y WAV directos, STEMS a su
- * carpeta. Exclusiva = los tres. Sin subcarpetas (o sin saber la licencia) =
- * la carpeta general, como antes. `base` vacío para el panel; absoluta para el
+ * Los botones de descarga de UN beat comprado, uno por formato de la licencia.
+ * Exclusiva = los tres. Sin subcarpetas guardadas, la ruta las busca al bajar.
+ * Sin saber la licencia = la carpeta general. `base` vacío para el panel; absoluta para el
  * correo. Sin `orderId` (no se guardó el pedido) no hay token: carpetas.
  */
 export function descargasDeBeat(opts: {
@@ -153,16 +152,16 @@ export function descargasDeBeat(opts: {
   const { files, exclusive } = opts.licencia ?? licenciaPorMonto(monto);
   const sub = carpeta.subfolders;
   const formatos: Formato[] | null = exclusive ? ["WAV", "MP3", "STEMS"] : files;
-  if (!sub || !formatos) return [{ label: "Todo", url: carpetaUrl(carpeta.driveFolderId), directo: false }];
+  if (!formatos) return [{ label: "Todo", url: carpetaUrl(carpeta.driveFolderId), directo: false }];
 
   const out: Descarga[] = [];
   for (const f of formatos) {
-    const id = sub[f];
-    if (!id) continue;
-    const token = orderId && DIRECTOS.includes(f) ? tokenDescarga(orderId, idx, f) : null;
+    const id = sub?.[f];
+    if (sub && !id) continue;
+    const token = orderId ? tokenDescarga(orderId, idx, f) : null;
     out.push(token
       ? { label: f, url: `${base}/api/beat/descarga/${token}`, directo: true }
-      : { label: f, url: carpetaUrl(id), directo: false });
+      : { label: f, url: carpetaUrl(id ?? carpeta.driveFolderId), directo: false });
   }
   return out.length ? out : [{ label: "Descargar", url: carpetaUrl(carpeta.driveFolderId), directo: false }];
 }

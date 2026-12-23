@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 
 import Image from "next/image";
 import Stripe from "stripe";
-import { CheckCircle2, FolderDown, Clock, Mail } from "lucide-react";
+import { CheckCircle2, Download, Clock, Mail } from "lucide-react";
 import rawLicenses from "@/data/licenses.json";
-import { getBeatMeta } from "@/lib/beat-drive";
-import { cleanTitle } from "@/lib/beatstars";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { carpetaDe, descargasDeBeat, itemsOrdenados, licenciaDeRenglon, mapaDeCarpetas, type Descarga } from "@/lib/beat-descarga";
 import { SOCIALS } from "@/lib/site";
 import { PurchaseTracker } from "@/components/lgb/PurchaseTracker";
 
@@ -27,7 +27,7 @@ interface Delivery {
   title: string;
   licenseName: string;
   files: string;
-  driveUrl: string | null;
+  downloads: Descarga[];
 }
 
 const licenses = rawLicenses as Array<{
@@ -42,6 +42,38 @@ interface Resumen {
   order: OrderItem[];
 }
 
+/**
+ * Los mismos botones del correo y de Mi Cuenta. El pedido lo crea el webhook de
+ * Stripe, que puede llegar un par de segundos después que el cliente.
+ */
+async function descargasDelPedido(sessionId: string): Promise<Delivery[]> {
+  const sb = supabaseAdmin();
+  for (let intento = 0; intento < 4; intento++) {
+    const { data } = await sb
+      .from("orders")
+      .select("id, order_items(description, amount, license_id)")
+      .eq("stripe_session_id", sessionId)
+      .maybeSingle();
+    const renglones = (data?.order_items ?? []) as { description: string; amount: number; license_id: string | null }[];
+    if (data && renglones.length) {
+      const carpetas = await mapaDeCarpetas(sb);
+      return itemsOrdenados(renglones.map((r) => ({ ...r, amount: Number(r.amount) }))).flatMap((r, idx) => {
+        const carpeta = carpetaDe(carpetas, r.description);
+        if (!carpeta) return [];
+        const license = licenses.find((l) => l.id === r.license_id);
+        return [{
+          title: r.description,
+          licenseName: license?.name.es ?? "",
+          files: license?.files.join(" + ") ?? "",
+          downloads: descargasDeBeat({ orderId: data.id as string, idx, carpeta, monto: r.amount, licencia: licenciaDeRenglon(r) }),
+        }];
+      });
+    }
+    await new Promise((ok) => setTimeout(ok, 1500));
+  }
+  return [];
+}
+
 async function getDeliveries(sessionId: string): Promise<Resumen | null> {
   const secretKey = process.env.STRIPE_SECRET_KEY;
   if (!secretKey) return null;
@@ -50,21 +82,7 @@ async function getDeliveries(sessionId: string): Promise<Resumen | null> {
     const session = await stripe.checkout.sessions.retrieve(sessionId);
     if (session.payment_status !== "paid") return null;
     const order: OrderItem[] = JSON.parse(session.metadata?.order ?? "[]");
-    // getBeatMeta resuelve originales Y agregados desde el panel, con la
-    // carpeta corregida a mano por encima (antes sólo miraba el JSON: un beat
-    // agregado salía con su id como título y sin link de descarga).
-    const items = await Promise.all(order.map(async (item) => {
-      const beat = await getBeatMeta(item.beatId);
-      const license = licenses.find((l) => l.id === item.licenseId);
-      return {
-        title: beat?.title ? cleanTitle(beat.title) : item.beatId,
-        licenseName: license?.name.es ?? item.licenseId,
-        files: license?.files.join(" + ") ?? "",
-        driveUrl: beat?.driveFolderId
-          ? `https://drive.google.com/drive/folders/${beat.driveFolderId}`
-          : null,
-      };
-    }));
+    const items = await descargasDelPedido(sessionId);
     return { items, total: (session.amount_total ?? 0) / 100, order };
   } catch {
     return null;
@@ -120,16 +138,19 @@ export default async function GraciasPage({
                       {d.licenseName} · {d.files}
                     </p>
                   </div>
-                  {d.driveUrl ? (
-                    <a
-                      href={d.driveUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 bg-lgb-red text-white text-sm px-5 py-2.5 rounded-full hover:bg-red-700 transition-all hover:scale-105 shrink-0"
-                    >
-                      <FolderDown size={15} />
-                      Descargar
-                    </a>
+                  {d.downloads.length > 0 ? (
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                      {d.downloads.map((b) => (
+                        <a
+                          key={b.url}
+                          href={b.url}
+                          className="flex items-center gap-2 bg-lgb-red text-white text-sm px-4 py-2.5 rounded-full hover:bg-red-700 transition-all hover:scale-105"
+                        >
+                          <Download size={15} />
+                          {b.label}
+                        </a>
+                      ))}
+                    </div>
                   ) : (
                     <span className="flex items-center gap-2 text-white/40 text-xs shrink-0">
                       <Clock size={14} />
