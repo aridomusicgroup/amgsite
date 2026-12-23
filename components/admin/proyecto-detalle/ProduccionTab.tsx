@@ -6,6 +6,7 @@ import type { ProyectoDetalle, RenderJobResumen, RenderInventarioItem } from "@/
 import { toast } from "@/lib/toast";
 import { MusicosProyecto } from "./MusicosProyecto";
 import { PortalMusicos } from "./PortalMusicos";
+import { CorreccionesMusico } from "./CorreccionesMusico";
 import { MandarPrevioMusico } from "./MandarPrevioMusico";
 import type { MusicoLite } from "@/lib/render-jobs";
 import { EdicionProyecto } from "./EdicionProyecto";
@@ -99,6 +100,8 @@ export function ProduccionTab({ proyecto, miId, musicos }: {
       <EdicionProyecto proyectoId={proyecto.id} miId={miId ?? null} />
 
       <PortalMusicos proyectoId={proyecto.id} />
+
+      <CorreccionesMusico proyectoId={proyecto.id} />
 
       <MusicosProyecto proyectoId={proyecto.id} />
 

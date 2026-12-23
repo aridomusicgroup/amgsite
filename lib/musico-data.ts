@@ -5,6 +5,8 @@ import {
 } from "@/lib/musico-referencia";
 import { grabacionHecha } from "@/lib/instrumento-grabar";
 import { quedaEnPortal } from "@/lib/musico-visible";
+import { avanceDeCorreccion } from "@/lib/musico-correccion";
+import { correccionesAbiertas, mezclaActual } from "@/lib/musico-correccion-server";
 
 /**
  * Lo que ve un músico externo en /musico.
@@ -94,6 +96,15 @@ export interface AsignacionMusico {
   archivos: ArchivoMusico[];
   /** A quién graba en esta canción (Diego graba a Charly). Vacío si graba lo suyo. */
   grabasA: string[];
+  /** Cambio que se le pidió y todavía no responde; null si no debe nada. */
+  correccion?: {
+    ronda: number;
+    texto: string;
+    huecos: number[];
+    fechaLimite: string | null;
+    /** Si hay una mezcla actual que pueda escuchar. */
+    hayMezcla: boolean;
+  } | null;
 }
 
 const ESTADOS_CERRADOS = ["cerrado", "cancelado"];
@@ -287,7 +298,7 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
   const tareaIds = vivas.map((a) => a.tarea_id as string | null).filter(Boolean) as string[];
   const proyIds = [...new Set(vivas.map((a) => a.proyecto_id as string))];
 
-  const [archivos, tareasRes, subtareasRes, refRes, canalesRes, durTema, durProy, grabados] = await Promise.all([
+  const [archivos, tareasRes, subtareasRes, refRes, canalesRes, durTema, durProy, grabados, correcciones] = await Promise.all([
     leerArchivos(sb, ids),
     tareaIds.length
       ? sb.from("proyecto_tareas").select("id, titulo, fecha, hecho, es_cancion, bpm, tonalidad, compas").in("id", tareaIds)
@@ -304,6 +315,7 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
     duraciones(sb, "proyecto_tareas", tareaIds),
     duraciones(sb, "proyectos", proyIds),
     aQuienGraba(sb, musicoId, proyIds),
+    correccionesAbiertas(sb, ids),
   ]);
 
   // Sin acentos: el instrumento de la asignación lo escribe una persona y el
@@ -400,7 +412,21 @@ export async function asignacionesDeMusico(musicoId: string): Promise<Asignacion
     };
   });
 
-  return todas.filter((a) => quedaEnPortal(a.hecha, a.archivos));
+  // Las correcciones sin responder: la tarjeta vuelve aunque ya esté grabada.
+  const conCorreccion = await Promise.all(todas.map(async (a) => {
+    const c = correcciones.get(a.id);
+    if (!c || avanceDeCorreccion(c, a.archivos) !== "pedida") return a;
+    const fila = vivas.find((v) => v.id === a.id)!;
+    const mezcla = await mezclaActual(sb, fila.proyecto_id as string, a.tema ? (fila.tarea_id as string) : null);
+    return {
+      ...a,
+      correccion: {
+        ronda: c.ronda, texto: c.texto, huecos: c.huecos, fechaLimite: c.fechaLimite, hayMezcla: Boolean(mezcla),
+      },
+    };
+  }));
+
+  return conCorreccion.filter((a) => quedaEnPortal(a.hecha, a.archivos, Boolean(a.correccion)));
 }
 
 /**

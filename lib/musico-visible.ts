@@ -32,8 +32,11 @@ export function esQuitable(a: ArchivoVisible): boolean {
  * Lo que falta grabar, siempre. Lo ya grabado se va, salvo que le quede algo
  * suyo por quitar: la subida misma palomea "Grabar X", y sin esta excepción la
  * tarjeta desaparecería en el instante en que sube, sin dejarle corregir un
- * archivo equivocado.
+ * archivo equivocado. Y con una corrección sin responder, vuelve aunque ya esté
+ * grabada: es justo el caso de un cambio que pidió el cliente.
  */
-export function quedaEnPortal(grabada: boolean, archivos: readonly ArchivoVisible[]): boolean {
-  return !grabada || archivos.some(esQuitable);
+export function quedaEnPortal(
+  grabada: boolean, archivos: readonly ArchivoVisible[], porCorregir = false,
+): boolean {
+  return porCorregir || !grabada || archivos.some(esQuitable);
 }

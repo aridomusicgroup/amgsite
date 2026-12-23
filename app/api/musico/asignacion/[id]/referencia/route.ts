@@ -3,6 +3,8 @@ import { getMusicoId } from "@/lib/musico-auth";
 import { getMusico, asignacionDeMusico, referenciaDeAsignacion } from "@/lib/musico-data";
 import { tokenParaNavegador } from "@/lib/drive-oauth";
 import { tipoDeAudio } from "@/lib/musico-referencia";
+import { supabaseAdmin } from "@/lib/supabase/admin";
+import { correccionesAbiertas, mezclaActual } from "@/lib/musico-correccion-server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,6 +28,16 @@ type Props = { params: Promise<{ id: string }> };
  * Qué previo suena lo decide `referenciaDeAsignacion`, la misma regla de la
  * tarjeta: nunca se elige por un id que mande el navegador.
  */
+/** La mezcla del cliente sólo se abre mientras tenga una corrección que hacer sobre ella. */
+async function mezclaDeCorreccion(asig: { id: string; proyectoId: string; tareaId: string | null }) {
+  const sb = supabaseAdmin();
+  if (!(await correccionesAbiertas(sb, [asig.id])).has(asig.id)) return null;
+  const { data: t } = asig.tareaId
+    ? await sb.from("proyecto_tareas").select("es_cancion").eq("id", asig.tareaId).maybeSingle()
+    : { data: null };
+  return mezclaActual(sb, asig.proyectoId, t?.es_cancion ? asig.tareaId : null);
+}
+
 export async function GET(req: NextRequest, { params }: Props) {
   const musicoId = await getMusicoId();
   if (!musicoId) return NextResponse.json({ error: "No autorizado" }, { status: 401 });
@@ -37,7 +49,9 @@ export async function GET(req: NextRequest, { params }: Props) {
   const asig = await asignacionDeMusico(musicoId, id);
   if (!asig) return NextResponse.json({ error: "Esa asignación no es tuya." }, { status: 404 });
 
-  const archivo = await referenciaDeAsignacion(musicoId, asig);
+  const archivo = new URL(req.url).searchParams.has("mezcla")
+    ? await mezclaDeCorreccion(asig)
+    : await referenciaDeAsignacion(musicoId, asig);
   if (!archivo) return NextResponse.json({ error: "Todavía no hay pista de referencia." }, { status: 404 });
 
   const cred = await tokenParaNavegador();

@@ -16,6 +16,7 @@ import { atenderRespuesta, preguntarCarpeta } from "@/lib/entrega-cliente";
 import { EntregaEstado } from "@/components/admin/entrega/EntregaEstado";
 import { CompasSelect } from "@/components/admin/CompasSelect";
 import { PedidoDelCliente } from "./PedidoDelCliente";
+import { CorreccionesMusico } from "@/components/admin/proyecto-detalle/CorreccionesMusico";
 import { DiaDelPaso } from "./PasosDelTema";
 
 // ── Ventana grande: detalle de una tarea (notas, responsable, subtareas) ──────
@@ -216,6 +217,11 @@ export function TareaModal({ tarea, equipo, busy, contenido, recordatorio, miId,
         )}
 
         <PedidoDelCliente tareaId={tarea.id} />
+
+        {/* Ni en un tema ni en "Grabar X": aprobar la corrección cierra la tarea del cambio. */}
+        {proyectoId && !tarea.es_cancion && !/^grabar\s/i.test(tarea.titulo) && (
+          <CorreccionesMusico proyectoId={proyectoId} tareaId={tarea.id} />
+        )}
 
         <RecordatorioTarea tareaId={tarea.id} actual={recordatorio} responsableId={tarea.responsable_id ?? null} equipo={equipo} miId={miId} />
 

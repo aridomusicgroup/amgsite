@@ -4,6 +4,7 @@ import { SubirParte } from "@/components/musico/SubirParte";
 import { ReferenciaAudio } from "@/components/musico/ReferenciaAudio";
 import { ProyectoReaper } from "@/components/musico/ProyectoReaper";
 import { CodigoReaper } from "@/components/musico/CodigoReaper";
+import { nombreDeHueco, tituloDeRonda } from "@/lib/musico-correccion";
 
 /**
  * Una canción en el portal del músico (/musico).
@@ -24,7 +25,7 @@ export const piden = (a: AsignacionMusico) => Math.max(1, a.canales.length);
 // un bono, no deben dar "3 de 1".
 export const subidas = (a: AsignacionMusico) =>
   new Set(a.archivos.filter((x) => x.clase === "stem" && x.slot < piden(a)).map((x) => x.slot)).size;
-export const entregada = (a: AsignacionMusico) => subidas(a) >= piden(a);
+export const entregada = (a: AsignacionMusico) => !a.correccion && subidas(a) >= piden(a);
 
 interface Props {
   a: AsignacionMusico;
@@ -39,7 +40,10 @@ interface Props {
 }
 
 export function TarjetaAsignacion({ a, codigo, teGraba }: Props) {
-  const vencida = a.fechaLimite && !a.hecha && a.fechaLimite < new Date().toISOString().slice(0, 10);
+  const c = a.correccion;
+  // Con una corrección pendiente la fecha que importa es la de la corrección.
+  const limite = c ? c.fechaLimite : a.fechaLimite;
+  const vencida = limite && (c || !a.hecha) && limite < new Date().toISOString().slice(0, 10);
   const hechas = subidas(a);
   const total = piden(a);
   const completo = hechas >= total;
@@ -57,7 +61,11 @@ export function TarjetaAsignacion({ a, codigo, teGraba }: Props) {
             )}
           </p>
         </div>
-        {hechas > 0 && (
+        {c ? (
+          <span className="text-[11px] rounded-full px-2.5 py-1 shrink-0 border text-amber-300 bg-amber-500/10 border-amber-500/25">
+            {tituloDeRonda(c.ronda)}
+          </span>
+        ) : hechas > 0 && (
           <span className={`flex items-center gap-1 text-[11px] rounded-full px-2.5 py-1 shrink-0 border ${
             completo
               ? "text-green-300 bg-green-500/10 border-green-500/25"
@@ -68,10 +76,28 @@ export function TarjetaAsignacion({ a, codigo, teGraba }: Props) {
         )}
       </div>
 
-      {a.fechaLimite && (
+      {c && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.07] px-3.5 py-3 mb-3">
+          <p className="text-[11px] uppercase tracking-wider text-amber-200/80 mb-1">
+            Qué cambiar
+            {c.huecos.length > 0 && ` · ${c.huecos.map((h) => nombreDeHueco(h, a.canales)).join(", ")}`}
+          </p>
+          <p className="text-sm text-white/85 whitespace-pre-wrap break-words">{c.texto}</p>
+          <p className="text-[11px] text-white/45 mt-2">Sube la pista completa, desde el segundo cero.</p>
+          {c.hayMezcla && !teGraba && (
+            <div className="mt-2.5">
+              <p className="text-[11px] text-white/45 mb-1">Así va la canción ahorita:</p>
+              <audio controls preload="none" aria-label={`Mezcla actual de ${a.cancion}`}
+                src={`/api/musico/asignacion/${a.id}/referencia?mezcla=1`} className="w-full h-9" />
+            </div>
+          )}
+        </div>
+      )}
+
+      {limite && (
         <p className={`flex items-center gap-1.5 text-xs mb-3 ${vencida ? "text-red-300" : "text-white/45"}`}>
           <CalendarClock size={13} />
-          {vencida ? "Se pasó la fecha: " : "Para el "}{fecha(a.fechaLimite)}
+          {vencida ? "Se pasó la fecha: " : "Para el "}{fecha(limite)}
         </p>
       )}
 

@@ -12,6 +12,7 @@ import { pushAResponsables, pushAEmails, destinoProyecto, destinoProyectoTab, co
 import { adminEmails } from "@/lib/supabase/auth-server";
 import { preguntaDePago, pagoParaQuienPalomeo } from "@/lib/pago-grabacion";
 import { retirarAnteriores, completarTareaDelMusico } from "@/lib/musico-subida-efectos";
+import { correccionRespondida } from "@/lib/musico-correccion-server";
 
 /**
  * La subida de un archivo del músico, en dos pasos: ABRIR la sesión de Drive y
@@ -279,7 +280,11 @@ export async function confirmarSubidaMusico(d: {
     .eq("id", asig.proyectoId)
     .maybeSingle();
 
-  const que = clase === "previo" ? "un previo" : `su pista de ${asig.instrumento}`;
+  // Si con esto queda respondida una corrección, el aviso lo dice.
+  const respondida = clase === "stem" ? await correccionRespondida(sb, asig.id) : null;
+  const que = clase === "previo" ? "un previo"
+    : respondida ? `la corrección de ${asig.instrumento}`
+    : `su pista de ${asig.instrumento}`;
   const texto = `${musico.nombre} subió ${que}`;
 
   await registrarActividad(sb, {

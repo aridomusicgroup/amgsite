@@ -519,6 +519,43 @@ export function asignacionMusicoEmail(d: {
   return { subject, html: wrap(content) };
 }
 
+/** Al músico: hay que cambiar algo de lo que ya grabó. */
+export function correccionMusicoEmail(d: {
+  nombre: string;
+  cancion: string;
+  instrumento: string;
+  /** Ronda de revisión; 0 = fuera de revisión. */
+  ronda: number;
+  texto: string;
+  /** "L", "Pista 2"… o null si no se señaló ninguna. */
+  pistas: string | null;
+  fechaLimite: string | null;
+  otraVez: boolean;
+  enlace: string;
+}): { subject: string; html: string } {
+  const titulo = d.ronda > 0 ? `Revisión ${d.ronda}` : "Corrección";
+  const fecha = d.fechaLimite
+    ? new Date(`${d.fechaLimite}T12:00:00`).toLocaleDateString("es-MX", { day: "2-digit", month: "long" })
+    : null;
+  const dato = (k: string, v: string) => `<p style="color:#999;font-size:13px;margin:0 0 4px;">${k}: <b style="color:#fff;">${escHtml(v)}</b></p>`;
+  const content = `
+    <tr><td>
+      <h1 style="color:#fff;font-size:24px;margin:0 0 6px;">${titulo} 🎺</h1>
+      <p style="color:#999;font-size:14px;margin:0 0 16px;">${escHtml(d.nombre.split(" ")[0])}, ${d.otraVez ? "todavía falta un ajuste" : "hay que cambiar algo"} en <b style="color:#fff;">${escHtml(d.instrumento)}</b> de <b style="color:#fff;">${escHtml(d.cancion)}</b>.</p>
+      <table width="100%" cellpadding="0" cellspacing="0" style="background:#141414;border:1px solid #222;border-radius:14px;margin-bottom:16px;">
+        <tr><td style="padding:14px 16px;">
+          <p style="color:#c42f42;font-size:11px;font-weight:bold;letter-spacing:2px;margin:0 0 6px;">QUÉ CAMBIAR</p>
+          <p style="color:#ddd;font-size:14px;margin:0;line-height:1.5;white-space:pre-line;">${escHtml(d.texto)}</p>
+        </td></tr>
+      </table>
+      ${d.pistas ? dato("Pista", d.pistas) : ""}${fecha ? dato("Para el", fecha) : ""}
+      <p style="color:#999;font-size:13px;margin:8px 0 16px;">Sube la pista completa, desde el segundo cero, aunque sólo cambien unos compases.</p>
+      <a href="${d.enlace}" style="display:block;background:#c42f42;color:#fff;text-decoration:none;text-align:center;padding:14px;border-radius:30px;font-size:15px;font-weight:bold;">Abrir mi portal</a>
+      <p style="color:#666;font-size:12px;margin:14px 0 0;">Ahí escuchas cómo va la canción y subes tu toma. No necesitas contraseña. El enlace dura una semana.</p>
+    </td></tr>`;
+  return { subject: `🎺 ${titulo}: ${d.instrumento} en ${d.cancion}`, html: wrap(content) };
+}
+
 /**
  * Al que edita y cuantiza: el proyecto ya está arriba y puede bajarlo.
  *
