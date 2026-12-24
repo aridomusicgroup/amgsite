@@ -339,11 +339,13 @@ svg[data-ico] * { transform-box: fill-box; transform-origin: center; }
   [data-ico-play] > svg[data-ico="salir"] > :is(:nth-child(1), :nth-child(2)) { animation: ico-sale 600ms var(--ico-suave) backwards; }
 }
 
-/* ── Zoom suave del renglón (menú de escritorio) ─────────────────────────────
+/* ── Zoom suave del renglón (menú lateral) ───────────────────────────────────
    Crece desde la izquierda: el icono casi no se mueve y las secciones siguen
-   alineadas. Aquí sí es :hover, pero sólo con mouse: con el dedo se quedaría
-   pegado. La lista del menú lleva 12 px de aire a los lados para que quepa. */
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+   alineadas. La lista del menú lleva 12 px de aire a los lados para que quepa.
+   `data-puntero` lo pone `animIcono` según con qué se entró al renglón:
+   con mouse o trackpad crece mientras el cursor está encima; con el dedo o el
+   lápiz da un rebote corto (un :hover ahí se quedaría pegado). */
+@media (prefers-reduced-motion: no-preference) {
   .nav-zoom {
     transform-origin: 0% 50%;
     transition:
@@ -351,5 +353,13 @@ svg[data-ico] * { transform-box: fill-box; transform-origin: center; }
       color 150ms ease,
       background-color 150ms ease;
   }
-  .nav-zoom:hover { transform: scale(1.05); }
+  .nav-zoom[data-puntero="mouse"]:hover { transform: scale(1.05); }
+
+  @keyframes nav-zoom-toque {
+    0%, 100% { transform: scale(1); }
+    45%      { transform: scale(1.05); }
+  }
+  .nav-zoom[data-ico-play][data-puntero]:not([data-puntero="mouse"]) {
+    animation: nav-zoom-toque 450ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
 }

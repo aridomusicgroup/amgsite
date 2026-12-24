@@ -41,7 +41,14 @@ function tocar(el: HTMLElement): void {
  *    animó al entrar y no hace falta repetirlo.
  */
 export const animIcono = {
-  onPointerEnter: (e: PointerEvent<HTMLElement>): void => tocar(e.currentTarget),
+  onPointerEnter: (e: PointerEvent<HTMLElement>): void => {
+    // Con qué se entró ("mouse" | "touch" | "pen"): `.nav-zoom` lo lee para
+    // saber si crece mientras el cursor está encima o rebota al tocar. Se
+    // pregunta aquí y no con media queries porque un iPad con trackpad se
+    // sigue anunciando como táctil.
+    e.currentTarget.dataset.puntero = e.pointerType;
+    tocar(e.currentTarget);
+  },
   onFocus: (e: FocusEvent<HTMLElement>): void => {
     if (e.currentTarget.matches(":focus-visible")) tocar(e.currentTarget);
   },

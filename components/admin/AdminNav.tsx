@@ -295,7 +295,7 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
 
         <div className="border-t border-white/5 pt-3 mt-2 shrink-0">
           {/* Quién está usando el panel. Lleva a Ajustes, que es donde se edita. */}
-          <Link href="/admin/ajustes" className="nav-zoom flex items-center gap-2.5 px-3 mb-2 group" title="Ver mi perfil">
+          <Link href="/admin/ajustes" {...animIcono} className="nav-zoom flex items-center gap-2.5 px-3 mb-2 group" title="Ver mi perfil">
             {foto ? (
               // <img> normal: el avatar mide 28px y next/image obligaría a tocar remotePatterns.
               // eslint-disable-next-line @next/next/no-img-element
