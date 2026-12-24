@@ -59,6 +59,19 @@ async function renombrarBorradores(sb: SB, col: "proyecto_id" | "venta_id", val:
   return cambiados;
 }
 
+/**
+ * La lista "Mis producciones" de /cuenta no lee `orders.summary` sino el renglón
+ * del pedido (`order_items.description`): sin esto el detalle salía con el nombre
+ * nuevo y la lista con el viejo. SÓLO pedidos de servicio con un renglón: en un
+ * beat la descripción es la que encuentra la carpeta de descarga.
+ */
+async function renombrarRenglon(sb: SB, orderId: string, nombre: string): Promise<void> {
+  const { data: o } = await sb.from("orders").select("type, order_items(id)").eq("id", orderId).maybeSingle();
+  const renglones = (o?.order_items ?? []) as { id: string }[];
+  if (o?.type !== "servicio" || renglones.length !== 1) return;
+  await sb.from("order_items").update({ description: nombre }).eq("id", renglones[0].id);
+}
+
 export async function propagarNombre(
   sb: SB, origen: OrigenNombre, id: string, nombre: string, actor: string | null,
 ): Promise<ResultadoNombre> {
@@ -113,6 +126,7 @@ export async function propagarNombre(
       const { data } = await sb.from("orders").update({ summary: n }).eq("id", orderId).select("id");
       if (data?.length) en.push("el pedido del cliente");
     }
+    if (orderId) await renombrarRenglon(sb, orderId, n);
 
     // Contratos: sólo los que siguen en borrador.
     let contratos = 0;
