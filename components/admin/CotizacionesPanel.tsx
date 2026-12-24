@@ -12,6 +12,7 @@ import { esEmail, partirCorreos } from "@/lib/destinatarios";
 import { InstrumentosPicker } from "@/components/admin/InstrumentosPicker";
 import { PlantillasEditor, type PlantillaItem } from "@/components/admin/PlantillasEditor";
 import { inferirInstrumentos, incluyeDePaquete, catalogoLista } from "@/lib/servicios";
+import { clasificarConceptos } from "@/lib/conceptos-cotizacion";
 import { useCatalogo } from "@/components/admin/CatalogoContext";
 import type { Cotizacion, Contrato, RastroCot, ProyectoTema } from "@/lib/cotizaciones-data";
 import { costoSugerido, incluyeDeDiseno, llevaDiseno, tituloConTema, validarCosto, type ServicioDiseno } from "@/lib/diseno";
@@ -1454,12 +1455,7 @@ function ConvertirVentaModal({ cotizacion: c, onClose, tcSugerido, equipo, temaT
   // Conceptos "libres" = los que NO salieron del catálogo (botón "+ Libre").
   // Si la cotización no trae ningún paquete, no aplica la plantilla estándar:
   // cada concepto se vuelve una tarea tal cual.
-  const enCatalogo = (label: string) =>
-    CATALOGO.some((x) => x.label.toLowerCase() === (label || "").trim().toLowerCase());
-  const hayPaquete = c.items.some((i) =>
-    CATALOGO.some((x) => x.group === "Paquetes" && x.label.toLowerCase() === (i.label || "").trim().toLowerCase())
-  );
-  const libres = c.items.filter((i) => !enCatalogo(i.label)).map((i) => i.label);
+  const { hayPaquete, libres } = clasificarConceptos(c.items.map((i) => i.label), CATALOGO);
 
   const [modo, setModo] = useState<"plantilla" | "libre">(hayPaquete ? "plantilla" : "libre");
   const [tareasLibres, setTareasLibres] = useState(
