@@ -187,7 +187,7 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
         key={l.href}
         href={l.href}
         {...animIcono}
-        className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
+        className={`nav-zoom flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
           isActive(l.href) ? "bg-lgb-red text-white" : "text-white/50 hover:text-white hover:bg-white/5"
         }`}
       >
@@ -228,8 +228,10 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
 
         {/* Lo unico que se desplaza. Sin este overflow, con muchas secciones
             abiertas (o con la letra en "Muy grande") la lista empujaba el bloque
-            del perfil fuera de la pantalla y "Cerrar sesion" quedaba inalcanzable. */}
-        <nav className="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto overscroll-contain hide-scrollbar">
+            del perfil fuera de la pantalla y "Cerrar sesion" quedaba inalcanzable.
+            -mx/px (y -my/py): mismo lugar, pero con aire para que el zoom de
+            `nav-zoom` no salga cortado por el overflow. */}
+        <nav className="-mx-3 px-3 -my-0.5 py-0.5 flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto overscroll-contain hide-scrollbar">
           {agrupado ? (
             <>
               {fijos.map(linkEscritorio)}
@@ -265,8 +267,8 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
                         abierta ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
                       }`}
                     >
-                      <div className="overflow-hidden min-h-0">
-                        <div className="flex flex-col gap-1">{s.items.map(linkEscritorio)}</div>
+                      <div className="-mx-3 px-3 overflow-hidden min-h-0">
+                        <div className="flex flex-col gap-1 py-0.5">{s.items.map(linkEscritorio)}</div>
                       </div>
                     </div>
                   </div>
@@ -283,7 +285,7 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
             target="_blank"
             rel="noopener noreferrer"
             {...animIcono}
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-white/50 hover:text-white hover:bg-white/5 transition-colors"
+            className="nav-zoom flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-white/50 hover:text-white hover:bg-white/5 transition-colors"
           >
             <Bot size={17} data-ico="chatbot" />
             Chatbot
@@ -293,7 +295,7 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
 
         <div className="border-t border-white/5 pt-3 mt-2 shrink-0">
           {/* Quién está usando el panel. Lleva a Ajustes, que es donde se edita. */}
-          <Link href="/admin/ajustes" className="flex items-center gap-2.5 px-3 mb-2 group" title="Ver mi perfil">
+          <Link href="/admin/ajustes" className="nav-zoom flex items-center gap-2.5 px-3 mb-2 group" title="Ver mi perfil">
             {foto ? (
               // <img> normal: el avatar mide 28px y next/image obligaría a tocar remotePatterns.
               // eslint-disable-next-line @next/next/no-img-element
@@ -311,7 +313,7 @@ export function AdminNav({ email, nombre, foto, modules, order, colapsado, rende
           <button
             onClick={logout}
             {...animIcono}
-            className="flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-white/50 hover:text-white hover:bg-white/5 transition-colors w-full cursor-pointer"
+            className="nav-zoom flex items-center gap-3 px-3 py-2 rounded-xl text-sm text-white/50 hover:text-white hover:bg-white/5 transition-colors w-full cursor-pointer"
           >
             <LogOut size={16} data-ico="salir" />
             Cerrar sesión
