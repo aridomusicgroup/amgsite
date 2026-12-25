@@ -209,7 +209,26 @@ body {
   --color-amber-300: #b45309;
   --color-blue-300: #2563eb;
   --color-purple-300: #9333ea;
+
+  /* Pasteles que sólo se usan como TEXTO: sin esto quedan amarillo/rosa pálido
+     sobre crema (p. ej. el aviso "Esperando la firma del acuerdo"). */
+  --color-amber-100: #78350f;
+  --color-amber-200: #92400e;
+  --color-pink-200: #be185d;
+  --color-pink-300: #be185d;
+  --color-purple-200: #7e22ce;
+  --color-violet-100: #5b21b6;
+  --color-sky-300: #0369a1;
+  --color-cyan-300: #0e7490;
+  --color-emerald-300: #047857;
+  --color-green-100: #166534;
 }
+
+/* Los tonos 400 también pintan puntos y barras (bg-amber-400): aquí se oscurece
+   sólo el TEXTO, no la variable. */
+.panel-light :is(.text-amber-400, .text-amber-400\/80) { color: #b45309; }
+.panel-light .text-sky-400 { color: #0369a1; }
+.panel-light .text-emerald-400 { color: #047857; }
 
 /* El texto blanco SÍ se mantiene sobre botones/badges de color */
 .panel-light :is(
