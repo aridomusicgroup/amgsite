@@ -1,4 +1,5 @@
 import { rgb, type RGB } from "pdf-lib";
+import { esDeStudios } from "./estreno";
 import { LOGO_ARIDO_NEGRO } from "./logo";
 import { LOGO_STUDIOS } from "./logo-studios";
 import { SELLER } from "./parts";
@@ -81,13 +82,7 @@ const STUDIOS: MarcaPdf = {
   antesDeFechas: 0,
 };
 
-/**
- * Día en que el sitio estrena Arido Studios. Los PDF no se guardan: se vuelven a
- * armar cada vez que alguien los abre, y uno ya firmado no puede cambiar de cara.
- * Por eso lo emitido antes de este día conserva el diseño con el que se mandó.
- */
-export const ESTRENO_STUDIOS = new Date("2026-12-25T23:20:00-06:00");
-
-export function marcaPdf(fecha: Date, esTiendaDeBeats = false): MarcaPdf {
-  return esTiendaDeBeats || fecha < ESTRENO_STUDIOS ? ANTERIOR : STUDIOS;
+/** `folio` sólo lo pasan las cotizaciones: algunas de antes del estreno se pasaron al diseño nuevo. */
+export function marcaPdf(fecha: Date, esTiendaDeBeats = false, folio?: string): MarcaPdf {
+  return !esTiendaDeBeats && esDeStudios(fecha, folio) ? STUDIOS : ANTERIOR;
 }

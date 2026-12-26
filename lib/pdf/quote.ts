@@ -60,7 +60,7 @@ export interface QuoteData {
 export async function generateQuotePdf(d: QuoteData): Promise<Uint8Array> {
   const catalogo = await getCatalogo();
   const fecha = d.fecha ?? new Date();
-  const marca = marcaPdf(fecha);
+  const marca = marcaPdf(fecha, false, d.folio);
   const moneda = (d.moneda || "MXN").toUpperCase();
   const vig = d.vigenciaDias ?? 15;
   const vence = new Date(fecha.getTime() + vig * 24 * 60 * 60 * 1000);

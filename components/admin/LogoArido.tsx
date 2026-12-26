@@ -25,13 +25,16 @@ const PULSO_MS = 140;
 const VIDA_EFECTO_MS = 1000;
 const MAX_EFECTOS = 8;
 const CHISPAS = 8;
-/** Alto del logo en px (h-9). Todas las versiones miden esto de alto. */
-const ALTO = 36;
+/**
+ * Alto del logo en rem (h-9). Va en rem y no en px porque el tamaño de letra del
+ * panel cambia la raíz: con el ancho fijo en px el logo salía aplastado.
+ */
+const ALTO_REM = 2.25;
 const UN_ANIO_S = 60 * 60 * 24 * 365;
 
 type Efecto = { id: number; version: number; despertar: boolean };
 
-const anchoDe = (i: number) => ALTO * LOGO_VERSIONES[i].aspecto;
+const anchoDe = (i: number) => `${ALTO_REM * LOGO_VERSIONES[i].aspecto}rem`;
 const menosMovimiento = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function guardar(i: number) {
@@ -117,7 +120,7 @@ export function LogoArido({ inicial }: { inicial: number }) {
   const sinSeleccion = (e: MouseEvent) => { if (e.detail > 1) e.preventDefault(); };
 
   const brillo = brilloDe(pulso, despierto, carga);
-  const centro = anchoDe(idx) / 2;
+  const centro = `calc(${anchoDe(idx)} / 2)`;
 
   return (
     <div
@@ -125,7 +128,7 @@ export function LogoArido({ inicial }: { inicial: number }) {
       onMouseDown={sinSeleccion}
       data-despierto={despierto}
       className="logo-arido relative h-9 select-none touch-manipulation"
-      style={{ width: ALTO * ASPECTO_MAXIMO }}
+      style={{ width: `${ALTO_REM * ASPECTO_MAXIMO}rem` }}
     >
       <span
         aria-hidden
@@ -133,7 +136,7 @@ export function LogoArido({ inicial }: { inicial: number }) {
         data-pulso={pulso}
         style={{
           opacity: brillo.opacidad,
-          transform: `translate(${centro}px, -50%) translateX(-50%) scale(${brillo.escala})`,
+          transform: `translate(${centro}, -50%) translateX(-50%) scale(${brillo.escala})`,
         }}
       />
 
@@ -161,7 +164,7 @@ function EfectoClic({ efecto }: { efecto: Efecto }) {
   const v = LOGO_VERSIONES[efecto.version];
   const ancho = anchoDe(efecto.version);
   const mascara = `url(${rutaLogo(v.oscuro)})`;
-  const enCentro: CSSProperties = { left: ancho / 2 };
+  const enCentro: CSSProperties = { left: `calc(${ancho} / 2)` };
 
   return (
     <span aria-hidden className="pointer-events-none absolute inset-0">
