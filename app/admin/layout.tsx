@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "ARIDO", statusBarStyle: "black-translucent" },
   // `icons` aquí reemplaza COMPLETO al del layout raíz: repetir el de iPhone.
-  icons: { icon: "/icon-arido.png", apple: "/apple-icon-arido.png" },
+  icons: { icon: "/icon-panel.png", apple: "/apple-icon-panel.png" },
 };
 export const viewport: Viewport = { themeColor: "#0a0a0a" };
 

@@ -6,10 +6,10 @@
  * Vive fuera del componente porque el layout (servidor) también la usa para
  * leer la cookie, y un módulo "use client" no le puede prestar valores.
  *
- * Los PNG de public/logos/versiones/ salen de Nueva carpeta/ARIDO/LOGO a 144 px
- * de alto (4x de los 36 px en que se pinta). Los "-blanco-sol" no existían: son
- * la versión a color con el chocolate vuelto blanco, para que el sol carmesí
- * también se vea sobre el fondo oscuro.
+ * Los PNG de public/logos/versiones/ salen del kit de Arido Studios a 144 px de
+ * alto (4x de los 36 px en que se pinta). "studios" es el logo con nombre y
+ * "simbolo" sólo el dibujo. El borgoña y el marrón no se leen sobre negro: ahí
+ * los reemplazan el carmesí y el crema.
  */
 
 export type LogoVersion = {
@@ -19,24 +19,26 @@ export type LogoVersion = {
   aspecto: number;
 };
 
-const COMPLETO = 1729 / 1324;
-const SOLO_A = 782 / 1250;
-const BY = 852 / 1251;
+const COMPLETO = 1939 / 872;
+const SIMBOLO = 992 / 1302;
 
 /** La 0 es la de siempre: quien nunca encuentra el truco no nota nada. */
 export const LOGO_VERSIONES: readonly LogoVersion[] = [
-  { oscuro: "completo-blanco", claro: "completo-color", aspecto: COMPLETO },
-  { oscuro: "a-blanco-sol", claro: "a-color", aspecto: SOLO_A },
-  { oscuro: "by-blanco", claro: "by-color", aspecto: BY },
-  { oscuro: "completo-blanco-sol", claro: "completo-negro", aspecto: COMPLETO },
-  { oscuro: "a-blanco", claro: "a-negro", aspecto: SOLO_A },
-  { oscuro: "by-blanco-sol", claro: "by-negro", aspecto: BY },
+  { oscuro: "studios-blanco", claro: "studios-borgona", aspecto: COMPLETO },
+  { oscuro: "simbolo-carmesi", claro: "simbolo-borgona", aspecto: SIMBOLO },
+  { oscuro: "studios-carmesi-crema", claro: "studios-borgona-marron", aspecto: COMPLETO },
+  { oscuro: "simbolo-blanco", claro: "simbolo-negro", aspecto: SIMBOLO },
+  { oscuro: "studios-carmesi", claro: "studios-negro", aspecto: COMPLETO },
+  { oscuro: "simbolo-crema", claro: "simbolo-marron", aspecto: SIMBOLO },
 ];
 
 export const ASPECTO_MAXIMO = Math.max(...LOGO_VERSIONES.map((v) => v.aspecto));
 
-/** Cookie (sólo de este navegador) con la versión que se quedó puesta. */
-export const LOGO_COOKIE = "arido-logo";
+/**
+ * Cookie (sólo de este navegador) con la versión que se quedó puesta. Cambió de
+ * nombre con la marca: un número guardado antes apuntaría a otro dibujo.
+ */
+export const LOGO_COOKIE = "arido-studios-logo";
 
 export function rutaLogo(archivo: string): string {
   return `/logos/versiones/${archivo}.png`;

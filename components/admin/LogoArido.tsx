@@ -142,11 +142,11 @@ export function LogoArido({ inicial }: { inicial: number }) {
         const activa = i === idx;
         return (
           <span key={v.oscuro} className="logo-version" data-activa={activa} style={{ width: anchoDe(i) }}>
-            {/* <img> y no next/image: son PNG de 4–10 KB y el barrido usa el MISMO archivo de máscara. */}
+            {/* <img> y no next/image: son PNG de 4 a 14 KB y el barrido usa el MISMO archivo de máscara. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={rutaLogo(v.oscuro)} alt={activa ? "ARIDO" : ""} draggable={false} loading="lazy" className="h-full w-full light:hidden" />
+            <img src={rutaLogo(v.oscuro)} alt={activa ? "Arido Studios" : ""} draggable={false} loading="lazy" className="h-full w-full light:hidden" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={rutaLogo(v.claro)} alt={activa ? "ARIDO" : ""} draggable={false} loading="lazy" className="h-full w-full hidden light:block" />
+            <img src={rutaLogo(v.claro)} alt={activa ? "Arido Studios" : ""} draggable={false} loading="lazy" className="h-full w-full hidden light:block" />
           </span>
         );
       })}

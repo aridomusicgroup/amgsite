@@ -13,8 +13,9 @@ self.addEventListener("push", (event) => {
   const title = data.title || "ARIDO";
   const options = {
     body: data.body || "",
-    icon: "/icon-arido.png",
-    badge: "/icon-arido.png",
+    icon: "/icon-panel.png",
+    // Android pinta el badge de un solo color: tiene que ser silueta transparente.
+    badge: "/badge-panel.png",
     tag: data.tag,
     data: { url: data.url || "/admin/produccion" },
   };
