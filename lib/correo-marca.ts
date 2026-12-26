@@ -17,8 +17,10 @@ export const REMITENTE_BEATS = "Latino Gang Beats <pedidos@aridomusicgroup.com>"
  * URL absoluta y pública: el cliente de correo la descarga desde fuera del sitio.
  * Es PNG porque Outlook no abre WebP, y las medidas van también como atributos
  * HTML porque Outlook ignora el CSS.
+ * Va en carmesí: Gmail en modo oscuro aclara el fondo del correo pero no toca
+ * las imágenes, y el logo blanco se perdía. Este se lee sobre negro y sobre blanco.
  */
-const LOGO_URL = `${DOMAINS.main}/studios/logo-correo.png`;
+const LOGO_URL = `${DOMAINS.main}/studios/logo-correo-rojo.png`;
 const LOGO_ANCHO = 140;
 const LOGO_ALTO = 63;
 
