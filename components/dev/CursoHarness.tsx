@@ -20,7 +20,8 @@ import { EntregaReto } from "@/components/cuenta/curso/EntregaReto";
 import { TabInteractiva } from "@/components/cuenta/curso/TabInteractiva";
 import { VentaCurso } from "@/components/cursos/VentaCurso";
 import { PreventaAlumno } from "@/components/cuenta/curso/PreventaAlumno";
-import { AridoCursos } from "@/components/arido/Cursos";
+import { CursosLista } from "@/components/cursos/CursosLista";
+import { StudiosMarco } from "@/components/studios/Marco";
 import { aTarjeta } from "@/lib/cursos-tarjeta";
 import { MUSICXML_MUESTRA, VIDEO_MUESTRA } from "./curso-muestra";
 
@@ -202,9 +203,9 @@ export function CursoHarness() {
     cerrada: <VentaCurso c={publicoCerrado} />,
     lanzada: <VentaCurso c={publicoLanzado} />,
     sitio: (
-      <div className={`bg-[var(--bg)] ${claro ? "" : "dark"}`}>
-        <AridoCursos cursos={[aTarjeta(publico)]} />
-      </div>
+      <StudiosMarco>
+        <CursosLista cursos={[aTarjeta(publico)]} />
+      </StudiosMarco>
     ),
   }[vista];
 
@@ -215,7 +216,7 @@ export function CursoHarness() {
           <button key={v.id} onClick={() => setVista(v.id)}
             className={`text-xs px-3 py-1.5 rounded-full cursor-pointer ${vista === v.id ? "bg-white text-black" : "bg-white/10 text-white/70"}`}>{v.label}</button>
         ))}
-        {(esAdmin || vista === "sitio") && (
+        {esAdmin && (
           <button onClick={() => setClaro((c) => !c)} className="text-xs px-3 py-1.5 rounded-full bg-white/10 text-white/70 cursor-pointer ml-auto">
             {claro ? "Modo oscuro" : "Modo claro"}
           </button>

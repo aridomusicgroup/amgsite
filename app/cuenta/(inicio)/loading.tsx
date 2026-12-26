@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { LogoStudios } from "@/components/portal/PortalMarco";
 import { LogOut } from "lucide-react";
 import { Sk, SkRaiz, SkFilas, SkTarjeta } from "@/components/shared/Skeleton";
 
@@ -15,7 +15,7 @@ export default function CuentaLoading() {
     <main className="min-h-screen bg-lgb-black text-white">
       <header className="border-b border-white/5">
         <div className="max-w-3xl mx-auto px-5 py-4 flex items-center justify-between">
-          <Image src="/logos/lgb-hero.png" alt="Latino Gang Beats" width={120} height={34} className="h-7 w-auto object-contain" />
+          <LogoStudios />
           <a href="/api/cuenta/logout" className="flex items-center gap-1.5 text-white/40 hover:text-white text-xs transition-colors">
             <LogOut size={13} /> Salir
           </a>

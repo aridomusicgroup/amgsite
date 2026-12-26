@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { Loader2, Send, Check } from "lucide-react";
+import { CampoTexto } from "@/components/portal/CampoTexto";
+import { BOTON } from "@/components/studios/estilos";
 
 /**
  * "Mándame otro enlace."
@@ -35,34 +36,18 @@ export function PedirEnlace() {
   };
 
   if (listo) {
-    return (
-      <p className="flex items-start gap-2 text-sm text-green-300/90 mt-5 text-left">
-        <Check size={15} className="shrink-0 mt-0.5" />
-        Si ese correo tiene portal, ya va en camino. Revisa tu bandeja — y la de spam.
-      </p>
-    );
+    return <p role="status" className="text-lg leading-snug">Si ese correo tiene portal, ya va en camino. Revisa tu bandeja y la de spam.</p>;
   }
 
   return (
-    <div className="mt-5">
-      <p className="text-xs text-white/35 mb-2">Pídelo tú mismo con el correo que le diste al estudio:</p>
-      <div className="flex gap-2">
-        <input
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          onKeyDown={(e) => { if (e.key === "Enter") pedir(); }}
-          placeholder="tucorreo@ejemplo.com"
-          className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-white/25 focus:outline-none focus:ring-1 focus:ring-lgb-red"
-        />
-        <button
-          onClick={pedir}
-          disabled={enviando || !email.trim()}
-          className="flex items-center gap-1.5 bg-lgb-red text-white px-3 rounded-lg text-sm hover:bg-red-700 disabled:opacity-40 shrink-0 cursor-pointer"
-        >
-          {enviando ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />} Mandar
-        </button>
-      </div>
+    <div className="flex flex-col gap-6">
+      <CampoTexto etiqueta="El correo que le diste al estudio" type="email" autoComplete="email" value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter") pedir(); }}
+        placeholder="nombre@correo.com" />
+      <button type="button" onClick={pedir} disabled={enviando || !email.trim()} className={BOTON}>
+        {enviando ? "Enviando…" : "Mandarme el enlace"}
+      </button>
     </div>
   );
 }

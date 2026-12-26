@@ -1,22 +1,16 @@
 import type { Metadata } from "next";
-import { AridoNavbar } from "@/components/arido/Navbar";
-import { AridoFooter } from "@/components/arido/Footer";
+import { SUBTITULO } from "@/components/studios/estilos";
+import { Encabezado, StudiosMarco } from "@/components/studios/Marco";
+import { ORILLA } from "@/components/studios/textos";
 import { SOCIALS } from "@/lib/site";
+import { metaStudios } from "@/lib/studios-meta";
 
-export const metadata: Metadata = {
-  title: "Política de Privacidad",
-  description:
-    "Política de privacidad de Árido Music Group / Latino Gang Beats: cómo recopilamos, usamos y protegemos tus datos, incluida la mensajería de Instagram.",
-  alternates: { canonical: "https://aridomusicgroup.com/privacidad" },
-  openGraph: {
-    title: "Política de Privacidad — Árido Music Group",
-    description:
-      "Cómo recopilamos, usamos y protegemos tus datos, incluida la mensajería de Instagram.",
-    url: "https://aridomusicgroup.com/privacidad",
-    locale: "es_MX",
-    type: "website",
-  },
-};
+export const metadata: Metadata = metaStudios({
+  titulo: "Política de Privacidad",
+  descripcion:
+    "Cómo recopilamos, usamos y protegemos tus datos, incluida la mensajería de Instagram.",
+  ruta: "/privacidad",
+});
 
 const LAST_UPDATED = "8 de julio de 2026";
 
@@ -28,11 +22,11 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="mt-10">
-      <h2 className="text-xl sm:text-2xl font-bold text-[var(--fg)] mb-3">
+    <section className="mt-14">
+      <h2 className={`${SUBTITULO} mb-4 text-st-crema`}>
         {title}
       </h2>
-      <div className="space-y-3 text-[var(--fg-2)] leading-relaxed text-sm sm:text-base">
+      <div className="space-y-4">
         {children}
       </div>
     </section>
@@ -41,23 +35,16 @@ function Section({
 
 export default function PrivacidadPage() {
   return (
-    <main className="min-h-screen bg-[var(--bg)]">
-      <AridoNavbar />
-      <div className="max-w-3xl mx-auto px-4 sm:px-8 pt-28 pb-24">
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-[var(--fg)]">
-          Política de Privacidad
-        </h1>
-        <p className="mt-3 text-sm text-[var(--fg-2)]">
-          Última actualización: {LAST_UPDATED}
-        </p>
-
-        <p className="mt-6 text-[var(--fg-2)] leading-relaxed text-sm sm:text-base">
+    <StudiosMarco>
+      <Encabezado titulo="Política de Privacidad" texto={`Última actualización: ${LAST_UPDATED}`} />
+      <div className={`${ORILLA} max-w-4xl pb-28 text-lg leading-relaxed text-st-crema/75`}>
+        <p>
           En Árido Music Group y Latino Gang Beats (&ldquo;nosotros&rdquo;,
           &ldquo;nuestro&rdquo;) respetamos tu privacidad. Esta política explica
           qué datos recopilamos, cómo los usamos y cuáles son tus derechos cuando
           interactúas con nuestro sitio web{" "}
           <a
-            className="text-[#c42f42] hover:underline"
+            className="text-st-crema underline decoration-st-crema/45 underline-offset-4 hover:decoration-st-crema"
             href="https://aridomusicgroup.com"
           >
             aridomusicgroup.com
@@ -72,7 +59,7 @@ export default function PrivacidadPage() {
               <strong>Datos de mensajería de Instagram:</strong> cuando nos
               escribes por mensaje directo (DM) en{" "}
               <a
-                className="text-[#c42f42] hover:underline"
+                className="text-st-crema underline decoration-st-crema/45 underline-offset-4 hover:decoration-st-crema"
                 href={SOCIALS.instagramLGB}
               >
                 @latinogangbeats
@@ -169,7 +156,7 @@ export default function PrivacidadPage() {
             Tienes derecho a acceder, corregir o eliminar tus datos personales, y
             a retirar tu consentimiento. Para ejercerlos, escríbenos a{" "}
             <a
-              className="text-[#c42f42] hover:underline"
+              className="text-st-crema underline decoration-st-crema/45 underline-offset-4 hover:decoration-st-crema"
               href={`mailto:${SOCIALS.email}`}
             >
               {SOCIALS.email}
@@ -184,7 +171,7 @@ export default function PrivacidadPage() {
             Si deseas que eliminemos los datos asociados a tus conversaciones de
             Instagram u otros datos personales, envía un correo a{" "}
             <a
-              className="text-[#c42f42] hover:underline"
+              className="text-st-crema underline decoration-st-crema/45 underline-offset-4 hover:decoration-st-crema"
               href={`mailto:${SOCIALS.email}`}
             >
               {SOCIALS.email}
@@ -250,7 +237,7 @@ export default function PrivacidadPage() {
             <li>
               Correo:{" "}
               <a
-                className="text-[#c42f42] hover:underline"
+                className="text-st-crema underline decoration-st-crema/45 underline-offset-4 hover:decoration-st-crema"
                 href={`mailto:${SOCIALS.email}`}
               >
                 {SOCIALS.email}
@@ -259,7 +246,7 @@ export default function PrivacidadPage() {
             <li>
               Instagram:{" "}
               <a
-                className="text-[#c42f42] hover:underline"
+                className="text-st-crema underline decoration-st-crema/45 underline-offset-4 hover:decoration-st-crema"
                 href={SOCIALS.instagramLGB}
               >
                 @latinogangbeats
@@ -269,7 +256,6 @@ export default function PrivacidadPage() {
           </ul>
         </Section>
       </div>
-      <AridoFooter />
-    </main>
+    </StudiosMarco>
   );
 }

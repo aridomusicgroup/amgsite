@@ -8,11 +8,12 @@ import { familiaDeCotizacion, FAMILIA_LABEL } from "@/lib/acuerdos/familias";
 import { ACUERDO_VERSIONES } from "@/lib/acuerdos/acuerdo-cliente";
 import { conseguirEnlaceFirma } from "@/lib/acuerdos/invitaciones";
 import { cargarCotAcuerdo, firmaDeProduccion, mandarEnlaceProduccion } from "@/lib/acuerdos/produccion-server";
+import { REMITENTE } from "@/lib/correo-marca";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const FROM = "Latino Gang Beats <pedidos@aridomusicgroup.com>";
+const FROM = REMITENTE.pedidos;
 
 /**
  * Volver a pedirle al cliente que firme el acuerdo de su cotización.

@@ -41,26 +41,26 @@ export function contenidoInvitacion(d: { nombre: string | null; rol: string; url
   const rol = ROL_LABEL[d.rol] ?? d.rol;
   const content = `
     <tr><td>
-      <h1 style="color:#fff;font-size:24px;margin:0 0 6px;">Ya tienes acceso al panel 🌵</h1>
-      <p style="color:#999;font-size:14px;line-height:1.6;margin:0 0 18px;">
-        ${primerNombre ? `${esc(primerNombre)}, te` : "Te"} dimos de alta en el panel de Árido Music Group con el rol
-        <b style="color:#fff;">${esc(rol)}</b>. Entra con el botón y elige tu contraseña; la próxima vez
+      <h1 style="color:#fff6e7;font-size:24px;line-height:1.25;margin:0 0 12px;">Ya tienes acceso al panel</h1>
+      <p style="color:#aba398;font-size:14px;line-height:1.6;margin:0 0 18px;">
+        ${primerNombre ? `${esc(primerNombre)}, te` : "Te"} dimos de alta en el panel de Arido Studios con el rol
+        <b style="color:#fff6e7;">${esc(rol)}</b>. Entra con el botón y elige tu contraseña; la próxima vez
         podrás entrar directo con tu correo y esa contraseña.
       </p>
       <table width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:8px 0 4px;">
-        <a href="${d.url}" style="display:inline-block;background:#c42f42;color:#fff;font-size:14px;font-weight:bold;text-decoration:none;padding:12px 28px;border-radius:10px;">
+        <a href="${d.url}" style="display:inline-block;background:#fff6e7;color:#0f0e0e;font-size:14px;font-weight:bold;text-decoration:none;padding:12px 28px;">
           Entrar y crear mi contraseña
         </a>
       </td></tr></table>
-      <p style="color:#777;font-size:12px;line-height:1.6;margin:18px 0 0;">
+      <p style="color:#aba398;font-size:13px;line-height:1.6;margin:18px 0 0;">
         El enlace es de un solo uso y caduca pronto. Si ya no sirve, pídele a quien te dio de alta que te lo reenvíe.
       </p>
-      <p style="color:#777;font-size:12px;line-height:1.6;margin:8px 0 0;word-break:break-all;">
+      <p style="color:#aba398;font-size:13px;line-height:1.6;margin:8px 0 0;word-break:break-all;">
         Si el botón no funciona, copia este enlace: ${d.url}
       </p>
     </td></tr>`;
   return {
-    subject: "Ya tienes acceso al panel — Árido Music Group",
+    subject: "Ya tienes acceso al panel | Arido Studios",
     preheader: "Entra y crea tu contraseña. El enlace es de un solo uso.",
     content,
   };

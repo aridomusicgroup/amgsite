@@ -1,8 +1,8 @@
 "use client";
 import { useState, useEffect } from "react";
-import Image from "next/image";
 import { Lock, Loader2, CheckCircle2 } from "lucide-react";
 import { createAuthClient } from "@/lib/supabase/auth-client";
+import { LogoStudios } from "@/components/portal/PortalMarco";
 
 export default function SetPassword() {
   const [ready, setReady] = useState<"checking" | "ok" | "nosession">("checking");
@@ -45,7 +45,7 @@ export default function SetPassword() {
     <main className="min-h-screen bg-lgb-black flex items-center justify-center px-6">
       <div className="w-full max-w-sm">
         <div className="flex justify-center mb-8">
-          <Image src="/logos/arido-blanco.png" alt="Árido Music Group" width={140} height={56} className="h-14 w-auto object-contain" />
+          <LogoStudios className="h-14" />
         </div>
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
           <h1 className="text-white font-coolvetica text-2xl mb-1">Crea tu contraseña</h1>

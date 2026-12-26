@@ -1,7 +1,8 @@
-import { Gift } from "lucide-react";
 import { pesos, type Venta } from "@/lib/cursos-tipos";
+import { SUBTITULO, TITULO } from "@/components/studios/estilos";
+import { ORILLA } from "@/components/studios/textos";
 
-/** “Cómo funciona la preventa” + bonos de fundador. Sin hooks (servidor o banco de pruebas). */
+/** "Cómo funciona la preventa" + bonos de fundador. Sin hooks (servidor o banco de pruebas). */
 export function PreventaInfo({ venta, bonos }: { venta: Venta; bonos: string[] }) {
   const pasos = [
     {
@@ -19,31 +20,22 @@ export function PreventaInfo({ venta, bonos }: { venta: Venta; bonos: string[] }
   ];
 
   return (
-    <section className="max-w-3xl mx-auto px-4 sm:px-6 pb-12">
-      <div className="rounded-2xl border border-lgb-red/25 bg-lgb-red/[0.05] p-5 sm:p-6">
-        <h2 className="font-coolvetica text-3xl mb-5">Cómo funciona la preventa</h2>
-        <ol className="grid gap-4 sm:grid-cols-2">
-          {pasos.map((p, i) => (
-            <li key={p.t} className="flex gap-3">
-              <span className="font-coolvetica text-2xl text-lgb-red w-6 shrink-0">{i + 1}</span>
-              <span>
-                <span className="block font-medium">{p.t}</span>
-                <span className="block text-sm text-white/65 mt-0.5 leading-relaxed">{p.d}</span>
-              </span>
-            </li>
-          ))}
-        </ol>
-        {bonos.length > 0 && (
-          <div className="mt-6 pt-5 border-t border-white/10">
-            <p className="font-medium mb-2">Bonos sólo para fundadores</p>
-            <ul className="flex flex-col gap-2">
-              {bonos.map((b) => (
-                <li key={b} className="flex gap-2.5 text-sm text-white/80"><Gift size={16} className="text-lgb-red shrink-0 mt-0.5" /> {b}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
+    <section className={`${ORILLA} pb-24 sm:pb-32`}>
+      <h2 className={TITULO}>Cómo funciona la preventa</h2>
+      <ol className="mt-10 grid gap-x-[6vw] gap-y-9 sm:mt-14 sm:grid-cols-2">
+        {pasos.map((p) => (
+          <li key={p.t}>
+            <h3 className={SUBTITULO}>{p.t}</h3>
+            <p className="mt-2 max-w-[42ch] text-lg leading-snug text-st-crema/65">{p.d}</p>
+          </li>
+        ))}
+      </ol>
+      {bonos.length > 0 && (
+        <div className="mt-14 bg-st-borgona px-6 py-9 sm:px-9">
+          <h3 className={SUBTITULO}>Bonos sólo para fundadores</h3>
+          <ul className="mt-4 grid gap-1.5 text-lg leading-snug text-st-crema/80">{bonos.map((b) => <li key={b}>{b}</li>)}</ul>
+        </div>
+      )}
     </section>
   );
 }

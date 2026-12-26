@@ -151,7 +151,7 @@ export function ComentariosPrevio({ pedidoId, jobId, comentarios, puedeComentar,
             </button>
           </div>
           <p role="status" aria-live="polite" className={`text-xs mt-2 ${error ? "text-red-300" : "text-white/35"}`}>
-            {error ?? (recien.length > 0 ? "✓ Listo, ya lo recibió el estudio. Lo ves arriba." : "Le llega directo al equipo como una tarea de cambios.")}
+            {error ?? (recien.length > 0 ? "Listo, ya lo recibió el estudio. Lo ves arriba." : "Le llega directo al equipo como una tarea de cambios.")}
           </p>
         </div>
       )}

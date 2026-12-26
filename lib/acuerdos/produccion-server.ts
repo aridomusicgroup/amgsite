@@ -14,11 +14,12 @@ import {
   tituloDeProduccion,
   type VariablesProduccion,
 } from "./produccion";
+import { REMITENTE } from "@/lib/correo-marca";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
 
-const FROM = "Latino Gang Beats <pedidos@aridomusicgroup.com>";
+const FROM = REMITENTE.pedidos;
 
 /** Lo mínimo de una cotización para armar y mandar su acuerdo individual. */
 export interface CotAcuerdo {

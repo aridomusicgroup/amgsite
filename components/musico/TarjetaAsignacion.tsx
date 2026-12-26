@@ -114,7 +114,7 @@ export function TarjetaAsignacion({ a, codigo, teGraba }: Props) {
           {[["Tempo", a.bpm ? `${a.bpm} bpm` : null], ["Tonalidad", a.tonalidad], ["Compás", a.compas]].map(([k, v]) => (
             <div key={k} className="px-2 py-2.5 min-w-0">
               <dt className="text-[11px] uppercase tracking-wider text-white/35">{k}</dt>
-              <dd className={`text-sm mt-0.5 truncate ${v ? "text-white" : "text-white/25"}`}>{v ?? "—"}</dd>
+              <dd className={`text-sm mt-0.5 truncate ${v ? "text-white" : "text-white/25"}`}>{v ?? "Sin dato"}</dd>
             </div>
           ))}
         </dl>

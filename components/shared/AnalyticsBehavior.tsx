@@ -95,14 +95,14 @@ export function AnalyticsBehavior() {
     <>
       <Suspense fallback={null}><Pageviews enabled={consent === "yes"} /></Suspense>
       {consent === "unset" && (
-        <div className="fixed bottom-3 inset-x-3 sm:inset-x-auto sm:right-4 sm:max-w-sm z-[100] rounded-xl border border-white/10 bg-neutral-900/95 backdrop-blur text-white p-4 shadow-2xl">
-          <p className="text-sm text-white/80 leading-relaxed">
+        <div className="fixed bottom-2 inset-x-2 sm:bottom-3 sm:inset-x-auto sm:right-4 sm:max-w-sm z-[100] flex items-center gap-3 sm:block border border-white/15 bg-neutral-900 text-white p-3 sm:p-4">
+          <p className="flex-1 text-xs leading-snug sm:text-sm sm:leading-relaxed text-white/80">
             Usamos cookies y analítica para entender cómo usas el sitio y mejorarlo.{" "}
             <a href="/privacidad" className="underline hover:text-white">Más info</a>.
           </p>
-          <div className="flex gap-2 mt-3">
-            <button onClick={accept} className="flex-1 bg-arido-red text-white text-sm font-medium rounded-lg px-3 py-2 hover:opacity-90 transition-opacity">Aceptar</button>
-            <button onClick={reject} className="bg-white/10 text-white/80 text-sm rounded-lg px-3 py-2 hover:bg-white/15 transition-colors">Rechazar</button>
+          <div className="flex flex-col gap-1.5 sm:flex-row sm:gap-2 sm:mt-3">
+            <button onClick={accept} className="sm:flex-1 bg-arido-red text-white text-sm px-3 py-1.5 sm:py-2 hover:opacity-90 transition-opacity">Aceptar</button>
+            <button onClick={reject} className="bg-white/10 text-white/80 text-sm px-3 py-1.5 sm:py-2 hover:bg-white/15 transition-colors">Rechazar</button>
           </div>
         </div>
       )}

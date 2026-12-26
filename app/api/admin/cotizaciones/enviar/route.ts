@@ -15,11 +15,12 @@ import { ACUERDO_VERSIONES } from "@/lib/acuerdos/acuerdo-cliente";
 import { conseguirEnlaceFirma } from "@/lib/acuerdos/invitaciones";
 import { firmaAcuerdoEmail } from "@/lib/emails";
 import { cargarCotAcuerdo, mandarEnlaceProduccion } from "@/lib/acuerdos/produccion-server";
+import { REMITENTE } from "@/lib/correo-marca";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const FROM = "Latino Gang Beats <pedidos@aridomusicgroup.com>";
+const FROM = REMITENTE.pedidos;
 
 export async function POST(req: NextRequest) {
   const s = await getSession();

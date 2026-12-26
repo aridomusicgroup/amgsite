@@ -9,7 +9,7 @@ export function PreventaAlumno({ slug, lanzamiento, bonos }: { slug: string; lan
   return (
     <section className="rounded-2xl border border-lgb-red/30 bg-lgb-red/[0.06] p-5">
       <p className="text-[11px] uppercase tracking-[0.2em] text-lgb-red mb-2">Preventa · fundador</p>
-      <h2 className="font-coolvetica text-2xl mb-2">Tu lugar está apartado 🎸</h2>
+      <h2 className="font-coolvetica text-2xl mb-2">Tu lugar está apartado</h2>
       <p className="text-sm text-white/75 leading-relaxed">
         El día del lanzamiento te llega un correo y aquí mismo aparecen todas las lecciones. No tienes que hacer nada más.
       </p>

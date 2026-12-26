@@ -7,11 +7,12 @@ import { pushAEmails } from "@/lib/push";
 import { recordatorioTareaEmail } from "@/lib/emails";
 import { fechaLarga } from "@/lib/recordatorios";
 import { procesarAccionesWidget } from "@/lib/widget-acciones";
+import { REMITENTE } from "@/lib/correo-marca";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const FROM = "Árido Music Group <pedidos@aridomusicgroup.com>";
+const FROM = REMITENTE.pedidos;
 const SITE = "https://admin.aridomusicgroup.com";
 /** Tope por pasada: si algo se acumula, se drena en las siguientes. */
 const LOTE = 50;

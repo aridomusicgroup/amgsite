@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Loader2, ArrowDown, Check } from "lucide-react";
+import { Loader2, ArrowDown, Check } from "lucide-react";
+import { LogoStudios } from "@/components/portal/PortalMarco";
 import { renderAcuerdo, type Familia } from "@/lib/acuerdos/acuerdo-cliente";
 
 export interface AcuerdoPendienteCliente {
@@ -82,11 +83,9 @@ export function AcuerdoGate({
   return (
     <main className="min-h-screen bg-lgb-black text-white">
       <div className="max-w-3xl mx-auto px-5 py-8">
-        <div className="flex items-center gap-2.5 mb-1">
-          <FileText size={18} className="text-lgb-red" />
-          <h1 className="font-coolvetica text-2xl">Antes de entrar</h1>
-        </div>
-        <p className="text-white/45 text-sm mb-2">
+        <LogoStudios className="h-10 mb-12" />
+        <h1 className="font-gotica text-5xl sm:text-6xl leading-none mb-4">Antes de entrar</h1>
+        <p className="text-white/70 leading-snug mb-6">
           Para usar tu panel necesitamos que leas y aceptes {pendientes.length > 1 ? "estos acuerdos" : "este acuerdo"}
           . El precio y las fechas de cada trabajo van en su propia cotización.
         </p>
@@ -134,7 +133,7 @@ export function AcuerdoGate({
 
         <div className="mt-5 space-y-3">
           <div>
-            <label className="block text-white/45 text-[11px] mb-1.5">Tu nombre completo (firma)</label>
+            <label className="block text-white/80 text-sm mb-1.5">Tu nombre completo (firma)</label>
             <input
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
@@ -165,7 +164,7 @@ export function AcuerdoGate({
             className="w-full flex items-center justify-center gap-2 bg-lgb-red text-white px-4 py-3 rounded-xl text-sm font-medium hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
           >
             {busy ? <Loader2 size={15} className="animate-spin" /> : null}
-            {esUltimo ? "Acepto y entrar a mi panel" : "Acepto — siguiente acuerdo"}
+            {esUltimo ? "Acepto y entrar a mi panel" : "Aceptar y ver el siguiente"}
           </button>
 
           <p className="text-white/25 text-[11px] text-center">

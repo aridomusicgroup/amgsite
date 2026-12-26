@@ -11,6 +11,7 @@ import {
   type ArchivoDeCorreccion,
 } from "@/lib/musico-correccion";
 import { COLS_CORRECCION, correccionDeFila } from "@/lib/musico-correccion-server";
+import { REMITENTE } from "@/lib/correo-marca";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -238,7 +239,7 @@ async function enviar(correo: string, d: Parameters<typeof correccionMusicoEmail
     const r = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "Latino Gang Beats <acceso@aridomusicgroup.com>", to: [correo], subject, html }),
+      body: JSON.stringify({ from: REMITENTE.acceso, to: [correo], subject, html }),
     });
     return r.ok ? correo : null;
   } catch {

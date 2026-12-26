@@ -1,6 +1,5 @@
 import { renderDocument, Block, fechaLarga } from "../render";
-import { SELLER } from "../parts";
-import { LOGO_ARIDO_NEGRO } from "../logo";
+import { marcaPdf } from "../piel";
 import { SIGN_LUIS, SIGN_ELIUD } from "@/lib/signatures";
 import { plantillaABloques } from "../plantilla-parse";
 import { getPlantillaContrato } from "@/lib/plantillas-data";
@@ -24,14 +23,14 @@ export const CONTRACT_TIPOS = (Object.keys(CONTRACT_LABELS) as ContractTipo[]).m
 );
 
 /** Bloque de firmas en fila: cliente (comprador) + los dos socios de ARIDO. */
-function firmas(cliente: string): Block {
+function firmas(cliente: string, spaceBefore: number): Block {
   return {
     signature: [
       { name: cliente, role: "COMPRADOR" },
       { name: "AHMED ELIUD LÓPEZ CONTRERAS", role: "VENDEDOR", sig: "eliud" },
       { name: "LUIS ALBERTO ROCHA ORNELAS", role: "VENDEDOR", sig: "luis" },
     ],
-    spaceBefore: 50,
+    spaceBefore,
   };
 }
 
@@ -39,15 +38,19 @@ function firmas(cliente: string): Block {
 export async function generateContractPdfFromText(
   titulo: string,
   cuerpo: string,
-  d: ContractData
+  d: ContractData,
+  tipo?: ContractTipo
 ): Promise<Uint8Array> {
+  const fecha = d.fecha ?? new Date();
+  // La exclusiva es de la tienda de beats, que sigue como Latino Gang Beats.
+  const marca = marcaPdf(fecha, tipo === "exclusiva");
   const cliente = d.cliente.nombre || d.cliente.email || "—";
   const cuerpoBlocks = plantillaABloques(cuerpo, {
     cliente,
     obra: d.concepto,
     monto: d.monto,
     moneda: d.moneda,
-    fecha: fechaLarga(d.fecha ?? new Date()),
+    fecha: fechaLarga(fecha),
     direccion: d.cliente.direccion,
     telefono: d.cliente.telefono,
     email: d.cliente.email,
@@ -55,11 +58,12 @@ export async function generateContractPdfFromText(
   const blocks: Block[] = [
     { text: titulo, bold: true, size: 14, align: "center", spaceBefore: 0 },
     ...cuerpoBlocks,
-    firmas(cliente),
+    firmas(cliente, marca.antesDeFirmas),
   ];
   return renderDocument(blocks, {
-    header: { logo: LOGO_ARIDO_NEGRO, logoWidth: 66 },
-    footerBar: { left: SELLER.brand, right: d.folio },
+    piel: marca.piel,
+    header: { logo: marca.logo, logoWidth: marca.logoAncho.contrato },
+    footerBar: { left: marca.pie, right: d.folio },
     signatures: { luis: SIGN_LUIS, eliud: SIGN_ELIUD },
   });
 }
@@ -67,5 +71,5 @@ export async function generateContractPdfFromText(
 /** Genera el PDF de un contrato leyendo su plantilla (editada o semilla). */
 export async function generateContractPdf(tipo: ContractTipo, d: ContractData): Promise<Uint8Array> {
   const pl = await getPlantillaContrato(tipo);
-  return generateContractPdfFromText(pl.titulo, pl.cuerpo, d);
+  return generateContractPdfFromText(pl.titulo, pl.cuerpo, d, tipo);
 }

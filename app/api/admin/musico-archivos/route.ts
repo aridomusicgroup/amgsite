@@ -6,6 +6,7 @@ import { registrarActividad } from "@/lib/actividad";
 import { renderListoEmail } from "@/lib/emails";
 import { DOMAINS } from "@/lib/site";
 import { retirarArchivo } from "@/lib/musico-pistas";
+import { REMITENTE } from "@/lib/correo-marca";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -196,7 +197,7 @@ async function avisarCliente(sb: ReturnType<typeof supabaseAdmin>, proyectoId: s
       url: `${DOMAINS.main}/cuenta/pedido/${p.order_id}`,
     });
     await new Resend(key).emails.send({
-      from: "Latino Gang Beats <acceso@aridomusicgroup.com>",
+      from: REMITENTE.acceso,
       to: correo,
       subject: mail.subject,
       html: mail.html,

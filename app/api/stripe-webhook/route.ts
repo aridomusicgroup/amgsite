@@ -25,6 +25,7 @@ import { comisionStripeMxn, registrarComisionStripeEgreso } from "@/lib/stripe-c
 import { comisionIntlDeMeta, registrarComisionIntlIngreso } from "@/lib/comision-intl-server";
 import { liberarEntregas } from "@/lib/entrega";
 import { handleCursoPago } from "@/lib/curso-venta";
+import { REMITENTE, REMITENTE_BEATS } from "@/lib/correo-marca";
 
 /**
  * Webhook de Stripe (Fase A del Sistema ARIDO):
@@ -352,7 +353,7 @@ async function enviarCorreosPedido(c: CorreosPedido): Promise<void> {
   if (resendKey && email) {
     try {
       const resend = new Resend(resendKey);
-      const from = "Latino Gang Beats <pedidos@aridomusicgroup.com>";
+      const from = type === "beat" ? REMITENTE_BEATS : REMITENTE.pedidos;
 
       // Links de descarga + certificados de licencia (licencias NO exclusivas)
       const downloads: { title: string; url: string }[] = [];

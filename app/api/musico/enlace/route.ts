@@ -4,6 +4,7 @@ import { makeTokenMusico } from "@/lib/musico-auth";
 import { accesoMusicoEmail } from "@/lib/emails";
 import { DOMAINS } from "@/lib/site";
 import { rateLimit, clientIp } from "@/lib/rate-limit";
+import { REMITENTE } from "@/lib/correo-marca";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -58,7 +59,7 @@ export async function POST(req: NextRequest) {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: "Latino Gang Beats <acceso@aridomusicgroup.com>",
+        from: REMITENTE.acceso,
         to: [correo],
         subject,
         html,

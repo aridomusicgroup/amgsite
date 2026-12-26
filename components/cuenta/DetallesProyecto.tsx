@@ -100,8 +100,8 @@ export function DetallesProyecto({ pedidoId, vista: inicial, tipoLabel }: {
       setEdiciones(edicionesDe(nueva));
       const rechazados = (d.rechazados ?? []) as (Rechazo & { tema: string | null })[];
       setMensaje(rechazados.length
-        ? { texto: `${d.guardados ? "✓ Guardamos el resto. " : ""}${explicarRechazos(rechazados)}`, error: d.guardados === 0 }
-        : { texto: "✓ Listo, el equipo ya lo ve.", error: false });
+        ? { texto: `${d.guardados ? "Guardamos el resto. " : ""}${explicarRechazos(rechazados)}`, error: d.guardados === 0 }
+        : { texto: "Listo, el equipo ya lo ve.", error: false });
     } catch (e) {
       setMensaje({ texto: e instanceof Error ? e.message : "No pudimos guardar tus detalles.", error: true });
     } finally {

@@ -1,17 +1,13 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import Image from "next/image";
+import { LogoStudios } from "@/components/portal/PortalMarco";
+import { metaStudios } from "@/lib/studios-meta";
 import { Music2, LogOut, Check, ChevronDown } from "lucide-react";
 import { getMusicoId } from "@/lib/musico-auth";
 import { getMusico, asignacionesDeMusico, type AsignacionMusico } from "@/lib/musico-data";
 import { TarjetaAsignacion, entregada } from "@/components/musico/TarjetaAsignacion";
 import { codigoDeEnvio } from "@/lib/musico-envio-server";
 
-export const metadata: Metadata = {
-  title: "Mis grabaciones — ARIDO",
-  robots: { index: false },
-  icons: { icon: "/icon-lgb.png" },
-};
+export const metadata = metaStudios({ titulo: "Mis grabaciones", indexar: false });
 
 export const dynamic = "force-dynamic";
 
@@ -49,9 +45,8 @@ export default async function MusicoPage() {
       <div className="max-w-2xl mx-auto px-5 py-8 sm:py-12">
         <header className="flex items-start justify-between gap-4 mb-8">
           <div>
-            <Image src="/logos/arido-blanco.png" alt="ARIDO" width={120} height={40}
-              className="h-8 w-auto object-contain mb-3" />
-            <h1 className="font-coolvetica text-2xl">Hola, {musico.nombre.split(" ")[0]}</h1>
+            <LogoStudios className="h-9 mb-8" />
+            <h1 className="font-gotica text-5xl leading-none mb-3">Hola, {musico.nombre.split(" ")[0]}</h1>
             <p className="text-white/40 text-sm mt-0.5">
               {pendientes.length === 0
                 ? "No tienes grabaciones pendientes."

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { metaStudios } from "@/lib/studios-meta";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
@@ -9,7 +9,7 @@ import { LeccionViewer } from "@/components/cuenta/curso/LeccionViewer";
 import { NotasLeccion } from "@/components/cuenta/curso/NotasLeccion";
 import { CtaLeccion } from "@/components/cuenta/curso/CtaLeccion";
 
-export const metadata: Metadata = { title: "Lección — Árido Music Group", robots: { index: false } };
+export const metadata = metaStudios({ titulo: "Lección", indexar: false });
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ id: string; leccionId: string }> };

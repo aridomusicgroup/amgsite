@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Loader2, Lock } from "lucide-react";
+import { BOTON, ERROR } from "@/components/studios/estilos";
 import { captureAttribution, getAttribution } from "@/lib/attribution";
 
 /** Botón de compra: abre el checkout de Stripe del curso (el precio lo pone el servidor). */
@@ -29,15 +29,13 @@ export function BotonComprar({ cursoId, precio, preventa = false, className = ""
 
   return (
     <div className={className}>
-      <button onClick={comprar} disabled={busy}
-        className="w-full inline-flex items-center justify-center gap-2 bg-lgb-red text-white px-6 py-4 rounded-full text-base font-medium hover:bg-red-700 transition-colors disabled:opacity-60 cursor-pointer">
-        {busy ? <Loader2 size={18} className="animate-spin" /> : <Lock size={16} />}
-        {preventa ? "Apartar mi lugar" : "Inscribirme"} · ${precio.toLocaleString("es-MX")} MXN
+      <button type="button" onClick={comprar} disabled={busy} className={`${BOTON} precio w-full`}>
+        {busy ? "Abriendo el pago" : `${preventa ? "Apartar mi lugar" : "Inscribirme"}, $${precio.toLocaleString("es-MX")} MXN`}
       </button>
-      <p className="text-[11px] text-white/50 text-center mt-2">
+      <p className="mt-3 text-base leading-snug text-st-crema/65">
         {preventa ? "Pago seguro con tarjeta (Stripe). Te llega la confirmación por correo." : "Pago seguro con tarjeta (Stripe). Acceso inmediato en tu cuenta."}
       </p>
-      {err && <p className="text-xs text-red-400 text-center mt-2">{err}</p>}
+      {err && <p role="alert" className={`${ERROR} mt-3`}>{err}</p>}
     </div>
   );
 }

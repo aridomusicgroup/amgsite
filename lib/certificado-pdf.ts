@@ -1,6 +1,6 @@
 import "server-only";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { LOGO_ARIDO } from "@/lib/pdf/logo";
+import { LOGO_STUDIOS } from "@/lib/pdf/logo-studios";
 import { DOMAINS } from "@/lib/site";
 
 /**
@@ -32,56 +32,53 @@ const fechaLarga = (d: Date) => `${d.getDate()} de ${MESES[d.getMonth()]} de ${d
 export async function generarCertificado(d: CertificadoData): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(limpiar(`Certificado - ${d.curso}`));
-  pdf.setAuthor("Árido Music Group");
+  pdf.setAuthor("Arido Studios");
   const W = 792;
   const H = 612;
   const page = pdf.addPage([W, H]);
-  const serif = await pdf.embedFont(StandardFonts.TimesRoman);
-  const serifB = await pdf.embedFont(StandardFonts.TimesRomanBold);
-  const sans = await pdf.embedFont(StandardFonts.Helvetica);
-  const rojo = rgb(0.77, 0.18, 0.26);
-  const tinta = rgb(0.14, 0.11, 0.08);
-  const gris = rgb(0.45, 0.42, 0.38);
+  const normal = await pdf.embedFont(StandardFonts.Helvetica);
+  const negrita = await pdf.embedFont(StandardFonts.HelveticaBold);
+  const borgona = rgb(0.482, 0.153, 0.235);
+  const tinta = rgb(0.059, 0.055, 0.055);
+  const marron = rgb(0.267, 0.227, 0.188);
+  const X = 72;
 
-  page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: rgb(0.98, 0.97, 0.95) });
-  page.drawRectangle({ x: 24, y: 24, width: W - 48, height: H - 48, borderColor: rojo, borderWidth: 2 });
-  page.drawRectangle({ x: 32, y: 32, width: W - 64, height: H - 64, borderColor: rgb(0.8, 0.76, 0.7), borderWidth: 0.6 });
+  page.drawRectangle({ x: 0, y: 0, width: W, height: H, color: rgb(1, 0.965, 0.906) });
+  page.drawRectangle({ x: 0, y: 0, width: 18, height: H, color: borgona });
 
-  const centro = (texto: string, y: number, font = serif, size = 14, color = tinta) => {
-    const t = limpiar(texto);
-    const w = font.widthOfTextAtSize(t, size);
-    page.drawText(t, { x: (W - w) / 2, y, size, font, color });
+  const linea = (texto: string, y: number, font = normal, size = 14, color = marron): void => {
+    page.drawText(limpiar(texto), { x: X, y, size, font, color });
+  };
+  // Los textos largos se achican para que nunca se salgan de la hoja.
+  const cabe = (texto: string, size: number): number => {
+    let s = size;
+    while (s > 14 && negrita.widthOfTextAtSize(texto, s) > W - X * 2) s -= 1;
+    return s;
   };
 
   try {
-    const logo = await pdf.embedPng(Buffer.from(LOGO_ARIDO, "base64"));
-    const ancho = 120;
+    const logo = await pdf.embedPng(Buffer.from(LOGO_STUDIOS, "base64"));
+    const ancho = 150;
     const alto = (logo.height / logo.width) * ancho;
-    page.drawImage(logo, { x: (W - ancho) / 2, y: H - 70 - alto, width: ancho, height: alto });
+    page.drawImage(logo, { x: X, y: H - 60 - alto, width: ancho, height: alto });
   } catch {
     /* sin logo: el certificado sigue siendo válido */
   }
 
-  centro("CERTIFICADO", 400, serifB, 34, tinta);
-  centro(d.tipo === "mencion" ? "CON MENCIÓN" : "DE TÉRMINO", 374, sans, 11, rojo);
-  centro("Se otorga a", 330, serif, 14, gris);
-
-  // El nombre se achica si es muy largo, para que nunca se salga del marco.
-  let size = 30;
+  linea(d.tipo === "mencion" ? "Certificado con mención" : "Certificado de término", 400, normal, 16, borgona);
   const nombre = limpiar(d.nombre) || "Alumno";
-  while (size > 16 && serifB.widthOfTextAtSize(nombre, size) > W - 160) size -= 2;
-  centro(nombre, 290, serifB, size, tinta);
-  page.drawLine({ start: { x: W / 2 - 180, y: 280 }, end: { x: W / 2 + 180, y: 280 }, thickness: 0.8, color: rojo });
-
-  centro(
-    d.tipo === "mencion" ? "por completar y aprobar con revisión personal las evaluaciones del curso" : "por completar la ruta principal del curso",
-    248, serif, 14, gris,
+  linea(nombre, 348, negrita, cabe(nombre, 42), tinta);
+  linea(
+    d.tipo === "mencion" ? "Completó y aprobó con revisión personal las evaluaciones del curso" : "Completó la ruta principal del curso",
+    306,
   );
-  centro(d.curso, 218, serifB, 20, tinta);
-  centro(fechaLarga(d.fecha), 180, serif, 12, gris);
+  const curso = limpiar(d.curso);
+  linea(curso, 268, negrita, cabe(curso, 24), tinta);
+  linea(fechaLarga(d.fecha), 236);
 
-  centro("Árido Music Group · Latino Gang Beats", 110, sans, 10, gris);
-  centro(`Folio ${d.id.slice(0, 8).toUpperCase()} · Verifica en ${DOMAINS.main.replace("https://", "")}/certificado/${d.id}`, 92, sans, 8, gris);
+  page.drawLine({ start: { x: X, y: 104 }, end: { x: W - X, y: 104 }, thickness: 0.8, color: borgona });
+  linea("Arido Studios by. Arido Music Group", 82, normal, 10);
+  linea(`Folio ${d.id.slice(0, 8).toUpperCase()} · Verifica en ${DOMAINS.main.replace("https://", "")}/certificado/${d.id}`, 66, normal, 9);
 
   return pdf.save();
 }

@@ -1,8 +1,8 @@
 "use client";
 import { useState } from "react";
-import Image from "next/image";
 import { Mail, Lock, Loader2, CheckCircle2 } from "lucide-react";
 import { createAuthClient } from "@/lib/supabase/auth-client";
+import { LogoStudios } from "@/components/portal/PortalMarco";
 
 type Mode = "password" | "magic";
 
@@ -90,7 +90,7 @@ export default function AdminLogin() {
     <main className="min-h-screen bg-lgb-black flex items-center justify-center px-6">
       <div className="w-full max-w-sm">
         <div className="flex justify-center mb-8">
-          <Image src="/logos/arido-blanco.png" alt="Árido Music Group" width={140} height={56} className="h-14 w-auto object-contain" />
+          <LogoStudios className="h-14" />
         </div>
 
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
@@ -147,7 +147,7 @@ export default function AdminLogin() {
             </form>
           )}
         </div>
-        <p className="text-white/20 text-xs text-center mt-6">Latino Gang Beats · Árido Music Group 🌵</p>
+        <p className="text-white/20 text-xs text-center mt-6">Arido Studios by. Arido Music Group</p>
       </div>
     </main>
   );

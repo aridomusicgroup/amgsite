@@ -7,11 +7,12 @@ import { comisionIntlDeSaldo } from "@/lib/comision-intl-server";
 import { saldoRecordatorioEmail, saldoAcomodoEmail, saldoCierreEmail } from "@/lib/emails";
 import { esVentaDeCheckout } from "@/lib/fidelidad";
 import { ventasPagoPendiente } from "@/lib/pago-pendiente";
+import { REMITENTE } from "@/lib/correo-marca";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
 
-const FROM = "Árido Music Group <pedidos@aridomusicgroup.com>";
+const FROM = REMITENTE.pedidos;
 
 /**
  * Cuántos días esperar antes de cada toque, contados desde el toque anterior

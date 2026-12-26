@@ -1,6 +1,6 @@
 import { Block, renderDocument, fechaLarga } from "./render";
 import { fmtMoney, SELLER } from "./parts";
-import { LOGO_ARIDO_NEGRO } from "./logo";
+import { marcaPdf } from "./piel";
 import { incluyeDePaquete } from "@/lib/servicios";
 import { getCatalogo } from "@/lib/servicios-catalogo";
 import { nombreTema } from "@/lib/temas";
@@ -13,7 +13,7 @@ import { subtotalDe, comisionValida } from "@/lib/comision";
 import { tramosDe, ESQUEMA_LABEL, esEsquemaValido, type EsquemaPago } from "@/lib/esquema-pago";
 
 /**
- * PDF de cotización — diseño "Modernist": logo + folio en el encabezado,
+ * PDF de cotización: logo + folio en el encabezado,
  * meta en columnas, datos del cliente en cuadrícula, tabla de detalle y pie.
  */
 
@@ -60,6 +60,7 @@ export interface QuoteData {
 export async function generateQuotePdf(d: QuoteData): Promise<Uint8Array> {
   const catalogo = await getCatalogo();
   const fecha = d.fecha ?? new Date();
+  const marca = marcaPdf(fecha);
   const moneda = (d.moneda || "MXN").toUpperCase();
   const vig = d.vigenciaDias ?? 15;
   const vence = new Date(fecha.getTime() + vig * 24 * 60 * 60 * 1000);
@@ -96,7 +97,7 @@ export async function generateQuotePdf(d: QuoteData): Promise<Uint8Array> {
           { name: "Contacto", value: `WhatsApp ${SELLER.whatsapp}` },
         ],
       },
-      spaceBefore: 14,
+      spaceBefore: marca.antesDeFechas,
     },
     { rule: true, spaceBefore: 6 },
 
@@ -208,7 +209,8 @@ export async function generateQuotePdf(d: QuoteData): Promise<Uint8Array> {
   }
 
   return renderDocument(blocks, {
-    header: { logo: LOGO_ARIDO_NEGRO, logoWidth: 74, rightLabel: "Cotización", rightTitle: `Folio ${d.folio}` },
-    footerBar: { left: SELLER.brand, right: `Cotización ${d.folio}` },
+    piel: marca.piel,
+    header: { logo: marca.logo, logoWidth: marca.logoAncho.cotizacion, rightLabel: "Cotización", rightTitle: `Folio ${d.folio}` },
+    footerBar: { left: marca.pie, right: `Cotización ${d.folio}` },
   });
 }

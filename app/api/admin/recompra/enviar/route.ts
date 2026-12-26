@@ -5,11 +5,12 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { datosRecompra, correoRecompra, marcarRecompra } from "@/lib/recompra-envio";
 import { destinatariosDe } from "@/lib/destinatarios";
 import { registrarActividad, nombreDeActor } from "@/lib/actividad";
+import { REMITENTE } from "@/lib/correo-marca";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const FROM = "Latino Gang Beats <pedidos@aridomusicgroup.com>";
+const FROM = REMITENTE.pedidos;
 
 /**
  * Manda el correo de recompra y, si sale, sella el ciclo en el mismo golpe.

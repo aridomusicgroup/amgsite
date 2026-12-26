@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { LogoStudios } from "@/components/portal/PortalMarco";
 import { ArrowLeft } from "lucide-react";
 import { Sk, SkRaiz, SkTarjeta } from "@/components/shared/Skeleton";
 
@@ -12,7 +12,7 @@ export default function PedidoLoading() {
     <main className="min-h-screen bg-lgb-black text-white">
       <header className="border-b border-white/5">
         <div className="max-w-2xl mx-auto px-5 py-4 flex items-center justify-between">
-          <Image src="/logos/lgb-hero.png" alt="Latino Gang Beats" width={120} height={34} className="h-7 w-auto object-contain" />
+          <LogoStudios />
           <a href="/cuenta" className="flex items-center gap-1.5 text-white/40 hover:text-white text-xs transition-colors">
             <ArrowLeft size={13} /> Mi cuenta
           </a>

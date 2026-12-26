@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FileText, Loader2, ArrowDown, Check } from "lucide-react";
+import { Loader2, ArrowDown, Check } from "lucide-react";
+import { LogoStudios } from "@/components/portal/PortalMarco";
 import { renderAcuerdo } from "@/lib/acuerdos/acuerdo-cliente";
 
 /**
@@ -88,11 +89,9 @@ export function FirmaPublica({
   return (
     <main className="min-h-screen bg-lgb-black text-white">
       <div className="max-w-3xl mx-auto px-5 py-8">
-        <div className="flex items-center gap-2.5 mb-1">
-          <FileText size={18} className="text-lgb-red" />
-          <h1 className="font-coolvetica text-2xl">{individual ? "Acuerdo de tu producción" : "Antes de tu anticipo"}</h1>
-        </div>
-        <p className="text-white/45 text-sm mb-5">
+        <LogoStudios className="h-10 mb-12" />
+        <h1 className="font-gotica text-5xl sm:text-6xl leading-none mb-4">{individual ? "Acuerdo de tu producción" : "Antes de tu anticipo"}</h1>
+        <p className="text-white/70 leading-snug mb-8">
           {individual
             ? `Este acuerdo es solo para la producción de la cotización ${referencia ?? ""} y no aplica a otras. Puedes pagar tu anticipo cuando quieras para reservar la agenda, pero el trabajo arranca hasta que firmes.`
             : "Lee y acepta este acuerdo para arrancar tu proyecto. El precio y las fechas van en tu cotización."}
@@ -120,7 +119,7 @@ export function FirmaPublica({
 
         <div className="mt-5 space-y-3">
           <div>
-            <label className="block text-white/45 text-[11px] mb-1.5">Tu nombre completo (firma)</label>
+            <label className="block text-white/80 text-sm mb-1.5">Tu nombre completo (firma)</label>
             <input
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}

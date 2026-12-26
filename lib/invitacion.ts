@@ -3,10 +3,11 @@ import { Resend } from "resend";
 import { wrap } from "./emails";
 import { contenidoInvitacion, enlaceDeInvitacion, esTipoOtp } from "./invitacion-correo";
 import { supabaseAdmin } from "./supabase/admin";
+import { REMITENTE } from "@/lib/correo-marca";
 
 type SB = ReturnType<typeof supabaseAdmin>;
 
-const FROM = "Árido Music Group <acceso@aridomusicgroup.com>";
+const FROM = REMITENTE.acceso;
 
 export type ResultadoInvitacion = { ok: true } | { ok: false; error: string };
 

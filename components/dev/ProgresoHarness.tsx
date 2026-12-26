@@ -24,7 +24,7 @@ const tareas = [cancion("kh", "LA KHABALAH", 6), cancion("ef", "EFÍMERO", 1), c
 
 export function ProgresoHarness() {
   return (
-    <main className="min-h-screen bg-lgb-black text-white p-5 sm:p-8">
+    <main data-studios data-portal className="min-h-screen bg-lgb-black text-white p-5 sm:p-8">
       <div className="max-w-2xl mx-auto">
         <PedidoProgreso
           concepto="TRiP MX 🇲🇽"

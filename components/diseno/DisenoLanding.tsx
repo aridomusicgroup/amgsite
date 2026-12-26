@@ -1,302 +1,159 @@
 "use client";
+import type { ReactNode } from "react";
 import Image from "next/image";
-import { Check, ArrowRight, ChevronDown } from "lucide-react";
+import { ahorroPaquete, type EjemploDiseno, type ServicioDisenoPublico } from "@/lib/diseno";
 import { useLang } from "@/lib/i18n";
-import { Reveal } from "@/components/shared/Reveal";
-import { WhatsappIcon } from "@/components/shared/BrandIcons";
 import { SOCIALS } from "@/lib/site";
 import { track } from "@/lib/track";
-import { ahorroPaquete, type EjemploDiseno, type ServicioDisenoPublico } from "@/lib/diseno";
+import { Accion } from "@/components/studios/Accion";
+import { SUBTITULO, TEXTO, TITULO } from "@/components/studios/estilos";
+import { Encabezado } from "@/components/studios/Marco";
+import { Plegable } from "@/components/studios/Plegable";
+import { ORILLA } from "@/components/studios/textos";
+import { TEXTOS_DISENO } from "./textos";
 
 type Lang = "es" | "en";
+type Servicio = ServicioDisenoPublico;
 
-const pesos = (n: number) => `$${n.toLocaleString("es-MX")} MXN`;
+const pesos = (n: number) => `$${n.toLocaleString("es-MX")}`;
 const wa = (texto: string) => `${SOCIALS.whatsapp}?text=${encodeURIComponent(texto)}`;
 
-/** El precio como se lee en una tarjeta: "$450 MXN", "desde $150 MXN / pieza". */
-function precioDe(s: ServicioDisenoPublico, lang: Lang): string {
-  const base = pesos(s.precio);
-  const unidad = s.unidad ? ` / ${s.unidad[lang]}` : "";
-  return s.desde ? `${lang === "es" ? "desde" : "from"} ${base}${unidad}` : `${base}${unidad}`;
+/** "$450 MXN", "desde $150 MXN por pieza". */
+function precioDe(s: Servicio, lang: Lang): string {
+  const unidad = s.unidad ? ` ${lang === "es" ? "por" : "per"} ${s.unidad[lang]}` : "";
+  return `${s.desde ? `${TEXTOS_DISENO[lang].desde} ` : ""}${pesos(s.precio)} MXN${unidad}`;
 }
 
-function mensajeDe(s: ServicioDisenoPublico, lang: Lang): string {
-  return lang === "es"
-    ? `Hola 👋 me interesa ${s.nombre.es} (${precioDe(s, "es")}) para mi lanzamiento.`
-    : `Hi 👋 I'm interested in ${s.nombre.en} (${precioDe(s, "en")}) for my release.`;
-}
+const mensajeDe = (s: Servicio, lang: Lang): string =>
+  lang === "es"
+    ? `Hola, me interesa ${s.nombre.es} (${precioDe(s, "es")}) para mi lanzamiento.`
+    : `Hi, I'm interested in ${s.nombre.en} (${precioDe(s, "en")}) for my release.`;
 
-/** Enlace a WhatsApp con el mensaje armado; cuenta el clic en PostHog. */
-function Pedir({ servicio, lang, className, children }: {
-  servicio: ServicioDisenoPublico | null; lang: Lang; className: string; children: React.ReactNode;
+/** Abre WhatsApp con el mensaje armado; cuenta el clic en PostHog. */
+function Pedir({ id, precio = null, mensaje, nombre, className, children }: {
+  id: string; precio?: number | null; mensaje: string; nombre?: string; className?: string; children: ReactNode;
 }) {
-  const texto = servicio
-    ? mensajeDe(servicio, lang)
-    : lang === "es"
-      ? "Hola 👋 quiero cotizar diseño para mi lanzamiento (portada, canvas o video)."
-      : "Hi 👋 I'd like a quote for my release visuals (cover, canvas or video).";
   return (
-    <a
-      href={wa(texto)}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={() => track("diseno_whatsapp", { servicio: servicio?.id ?? "general", precio: servicio?.precio ?? null })}
-      className={className}
-    >
-      {children}
-    </a>
+    <Accion href={wa(mensaje)} className={className} aria-label={nombre}
+      onClick={() => track("diseno_whatsapp", { servicio: id, precio })}>{children}</Accion>
   );
 }
 
-/** Los tres formatos que se entregan, dibujados a escala: la portada, el canvas y el visualizer. */
-function Formatos({ lang }: { lang: Lang }) {
-  const caja = "absolute rounded-xl border flex items-end p-3 text-[11px] uppercase tracking-[0.2em] font-asphaltic";
-  return (
-    <div className="relative w-full max-w-md aspect-square mx-auto" aria-hidden>
-      <div className={`${caja} left-0 top-[14%] w-[62%] aspect-square border-white/15 bg-gradient-to-br from-lgb-red/25 via-[#1a0508] to-lgb-black text-white/70`}>
-        1:1 · {lang === "es" ? "Portada" : "Cover"}
-      </div>
-      <div className={`${caja} right-[4%] top-0 w-[30%] aspect-[9/16] border-arido-orange/40 bg-gradient-to-b from-arido-orange/20 to-lgb-black text-arido-orange/90`}>
-        9:16 · Canvas
-      </div>
-      <div className={`${caja} right-0 bottom-[2%] w-[58%] aspect-video border-lgb-gold/40 bg-gradient-to-r from-lgb-black to-lgb-gold/15 text-lgb-gold/90`}>
-        16:9 · Visualizer
-      </div>
-    </div>
-  );
-}
-
-function Paquete({ p, catalogo, lang }: { p: ServicioDisenoPublico; catalogo: ServicioDisenoPublico[]; lang: Lang }) {
+function Paquete({ p, catalogo, lang }: { p: Servicio; catalogo: Servicio[]; lang: Lang }) {
+  const t = TEXTOS_DISENO[lang];
   const ahorro = ahorroPaquete(p, catalogo);
   return (
-    <div className={`relative h-full flex flex-col rounded-2xl p-6 border bg-lgb-surface transition-colors ${
-      p.destacado ? "border-lgb-red/60" : "border-white/10 hover:border-white/25"}`}>
-      {p.destacado && (
-        <span className="absolute -top-3 left-6 text-[11px] bg-lgb-red text-white px-2.5 py-0.5 rounded-full">
-          {lang === "es" ? "El más completo" : "Most complete"}
-        </span>
-      )}
-      <h3 className="font-coolvetica text-2xl text-white">{p.nombre[lang]}</h3>
-      <p className="font-coolvetica text-4xl text-white mt-3">{pesos(p.precio)}</p>
-      {ahorro && (
-        <p className="text-sm text-white/55 mt-1">
-          {lang === "es" ? "Por separado" : "Separately"} <span className="line-through">{pesos(ahorro.separado)}</span>
-          {" · "}<span className="text-green-300/90">{lang === "es" ? "ahorras" : "you save"} {pesos(ahorro.ahorro)}</span>
-        </p>
-      )}
-      <ul className="mt-5 space-y-2 flex-1">
-        {p.incluye[lang].map((x) => (
-          <li key={x} className="flex gap-2 text-sm text-white/75">
-            <Check size={16} className="text-lgb-red shrink-0 mt-0.5" /> {x}
-          </li>
-        ))}
+    <li className={`grid gap-x-[5vw] gap-y-6 px-6 py-9 sm:px-9 sm:py-11 lg:grid-cols-[1.25fr_1fr_auto] ${p.destacado ? "bg-st-borgona" : "bg-st-crema/5"}`}>
+      <div>
+        <h3 className="max-w-[14ch] text-4xl leading-none tracking-[-0.03em] sm:text-5xl">{p.nombre[lang]}</h3>
+        {p.destacado && <p className="mt-3 text-lg text-st-crema/80">{t.destacado}</p>}
+      </div>
+      <ul className="grid content-start gap-1.5 text-lg leading-snug text-st-crema/80">
+        {p.incluye[lang].map((x) => <li key={x}>{x}</li>)}
       </ul>
-      <Pedir servicio={p} lang={lang}
-        className={`mt-6 inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition-all duration-300 active:scale-95 ${
-          p.destacado ? "bg-lgb-red text-white hover:bg-arido-orange" : "border border-white/25 text-white hover:border-white/60"}`}>
-        <WhatsappIcon size={16} /> {lang === "es" ? "Lo quiero" : "I want it"}
-      </Pedir>
-    </div>
+      <div className="lg:w-56">
+        <p className="precio text-4xl leading-none sm:text-5xl">{pesos(p.precio)} <span className="text-base tracking-normal text-st-crema/80">MXN</span></p>
+        {ahorro && <p className="precio mt-3 text-base leading-snug text-st-crema/80">
+          <span className="block">{t.separado} {pesos(ahorro.separado)}</span>
+          <span className="block">{t.ahorras} {pesos(ahorro.ahorro)}</span>
+        </p>}
+        <Pedir id={p.id} precio={p.precio} mensaje={mensajeDe(p, lang)} nombre={`${t.pedir}: ${p.nombre[lang]}`} className="mt-3">{t.pedir}</Pedir>
+      </div>
+    </li>
   );
 }
 
-const PASOS: Record<Lang, { t: string; d: string }[]> = {
-  es: [
-    { t: "Cotiza", d: "Escríbenos por WhatsApp qué necesitas y para qué canción." },
-    { t: "Anticipo y brief", d: "Nos mandas tu audio, letra, fotos y referencias." },
-    { t: "Propuesta", d: "Recibes el diseño y tienes 1 ronda de cambios por pieza." },
-    { t: "Entrega", d: "Todo en los formatos que piden Spotify, YouTube y redes." },
-  ],
-  en: [
-    { t: "Get a quote", d: "Message us on WhatsApp with what you need and for which song." },
-    { t: "Deposit & brief", d: "Send us your audio, lyrics, photos and references." },
-    { t: "Proposal", d: "You get the design with 1 round of changes per piece." },
-    { t: "Delivery", d: "Everything in the formats Spotify, YouTube and socials ask for." },
-  ],
-};
+function Suelto({ s, lang }: { s: Servicio; lang: Lang }) {
+  const t = TEXTOS_DISENO[lang];
+  return (
+    <li>
+      <h3 className={SUBTITULO}>{s.nombre[lang]}</h3>
+      <p className="precio mt-1.5 text-lg">{precioDe(s, lang)}</p>
+      <p className="mt-2.5 max-w-[44ch] text-base leading-snug text-st-crema/65">{s.incluye[lang].join(". ")}.</p>
+      <Pedir id={s.id} precio={s.precio} mensaje={mensajeDe(s, lang)} nombre={`${t.pedir}: ${s.nombre[lang]}`}>{t.pedir}</Pedir>
+    </li>
+  );
+}
 
-const FAQS: Record<Lang, { q: string; a: string }[]> = {
-  es: [
-    { q: "¿Cuántos cambios incluye?", a: "Una ronda de cambios por pieza. Si necesitas más, te cotizamos la ronda extra antes de hacerla." },
-    { q: "¿Cuánto tarda?", a: "Depende del servicio; te damos fecha al recibir tu material completo. Si tienes prisa, hay entrega urgente en 24 o 48 horas." },
-    { q: "¿Tengo que haber producido con ustedes?", a: "No. Cualquier artista puede pedir su diseño. Si tu tema sí salió de aquí, lo ligamos a tu proyecto." },
-    { q: "¿Puedo pagar en dólares?", a: "Sí. Te mandamos la cotización en USD; los pagos internacionales llevan una comisión de 7% por la plataforma de cobro." },
-  ],
-  en: [
-    { q: "How many changes are included?", a: "One round of changes per piece. If you need more, we quote the extra round before doing it." },
-    { q: "How long does it take?", a: "It depends on the service; we give you a date once we have all your material. In a rush? Add 24 or 48-hour delivery." },
-    { q: "Do I need to have produced with you?", a: "No. Any artist can order. If your song was made here, we link it to your project." },
-    { q: "Can I pay in dollars?", a: "Yes. We send the quote in USD; international payments carry a 7% fee from the payment platform." },
-  ],
-};
-
-export function DisenoLanding({ servicios, ejemplos }: { servicios: ServicioDisenoPublico[]; ejemplos: EjemploDiseno[] }) {
+export function DisenoLanding({ servicios, ejemplos }: { servicios: Servicio[]; ejemplos: EjemploDiseno[] }) {
   const { lang } = useLang();
-  const paquetes = servicios.filter((s) => s.grupo === "paquete");
-  const sueltos = servicios.filter((s) => s.grupo === "servicio");
-  const extras = servicios.filter((s) => s.grupo === "adicional");
-  const etiqueta = "text-sm font-asphaltic tracking-[0.3em] uppercase mb-3";
+  const t = TEXTOS_DISENO[lang];
+  const de = (grupo: Servicio["grupo"]) => servicios.filter((s) => s.grupo === grupo);
+  const extras = de("adicional");
 
   return (
     <>
-      {/* Hero + paquetes: bloque oscuro de vitrina, como "Nuestro trabajo". */}
-      <section className="bg-lgb-black text-white pt-32 pb-24 px-4 sm:px-6">
-        <div className="max-w-7xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
-          <Reveal>
-            <p className={`text-lgb-red ${etiqueta}`}>{lang === "es" ? "Diseño visual" : "Visual design"}</p>
-            <h1 className="font-coolvetica text-5xl sm:text-7xl leading-[0.95]">
-              {lang === "es" ? "Tu canción también entra por los ojos" : "Your song deserves to be seen"}
-            </h1>
-            <p className="text-white/60 text-lg mt-5 max-w-xl">
-              {lang === "es"
-                ? "Portada, canvas, visualizer y lyric video listos para plataformas. Todo pensado para que tu lanzamiento se vea al nivel de cómo suena."
-                : "Cover art, canvas, visualizer and lyric video, platform-ready. Built so your release looks as good as it sounds."}
-            </p>
-            <div className="flex flex-wrap gap-3 mt-8">
-              <a href="#paquetes" className="inline-flex items-center gap-2 bg-lgb-red text-white px-7 py-3.5 rounded-full font-medium hover:bg-arido-orange transition-all duration-300 hover:scale-105 active:scale-95">
-                {lang === "es" ? "Ver paquetes" : "See packages"} <ArrowRight size={16} />
-              </a>
-              <Pedir servicio={null} lang={lang}
-                className="inline-flex items-center gap-2 border border-white/30 text-white px-6 py-3.5 rounded-full text-sm font-medium hover:border-white/70 transition-colors">
-                <WhatsappIcon size={16} /> {lang === "es" ? "Cotizar por WhatsApp" : "Quote on WhatsApp"}
-              </Pedir>
-            </div>
-          </Reveal>
-          <Reveal delay={120}><Formatos lang={lang} /></Reveal>
-        </div>
+      <Encabezado titulo={t.titulo} texto={t.intro}>
+        <Pedir id="general" mensaje={t.mensajeGeneral}>{t.cotizar}</Pedir>
+      </Encabezado>
 
-        <div id="paquetes" className="max-w-7xl mx-auto mt-24 scroll-mt-24">
-          <Reveal>
-            <h2 className="font-coolvetica text-4xl sm:text-5xl text-center mb-12">
-              {lang === "es" ? "Paquetes para tu lanzamiento" : "Release packages"}
-            </h2>
-          </Reveal>
-          <div className="grid md:grid-cols-3 gap-6">
-            {paquetes.map((p, i) => (
-              <Reveal key={p.id} delay={i * 80} className="h-full">
-                <Paquete p={p} catalogo={servicios} lang={lang} />
-              </Reveal>
-            ))}
-          </div>
-        </div>
+      <section id="paquetes" className={`${ORILLA} pb-24 sm:pb-32`}>
+        <h2 className={TITULO}>{t.paquetes}</h2>
+        <ul className="mt-10 grid gap-1.5 sm:mt-14">
+          {de("paquete").map((p) => <Paquete key={p.id} p={p} catalogo={servicios} lang={lang} />)}
+        </ul>
       </section>
 
-      {/* Servicios sueltos + extras */}
-      <section className="py-24 px-4 sm:px-6 bg-[var(--bg)]">
-        <div className="max-w-7xl mx-auto">
-          <Reveal>
-            <p className={`text-arido-red text-center ${etiqueta}`}>{lang === "es" ? "Por pieza" : "À la carte"}</p>
-            <h2 className="font-coolvetica text-4xl sm:text-5xl text-[var(--fg)] text-center mb-12">
-              {lang === "es" ? "Servicios sueltos" : "Individual services"}
-            </h2>
-          </Reveal>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {sueltos.map((s, i) => (
-              <Reveal key={s.id} delay={(i % 4) * 60} className="h-full">
-                <div className="h-full flex flex-col rounded-2xl p-5 border border-[var(--border)] bg-[var(--surface)] hover:border-arido-red/40 transition-colors">
-                  <h3 className="font-coolvetica text-xl text-[var(--fg)]">{s.nombre[lang]}</h3>
-                  <p className="font-coolvetica text-lg text-[var(--fg)] mt-1">{precioDe(s, lang)}</p>
-                  <p className="text-[var(--fg-2)] text-sm leading-relaxed mt-3 flex-1">{s.incluye[lang].join(" · ")}</p>
-                  <Pedir servicio={s} lang={lang}
-                    className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--fg)] hover:text-arido-red transition-colors w-fit">
-                    {lang === "es" ? "Pedir" : "Order"} <ArrowRight size={14} />
-                  </Pedir>
-                </div>
-              </Reveal>
-            ))}
+      <section className={`${ORILLA} pb-24 sm:pb-32`}>
+        <h2 className={TITULO}>{t.sueltos}</h2>
+        <ul className="mt-10 grid gap-x-[6vw] gap-y-10 sm:mt-14 sm:gap-y-14 md:grid-cols-2">
+          {de("servicio").map((s) => <Suelto key={s.id} s={s} lang={lang} />)}
+        </ul>
+        {extras.length > 0 && (
+          <div className="mt-16 border-t border-st-crema/25 pt-10 md:grid md:grid-cols-2 md:gap-x-[6vw]">
+            <h3 className={SUBTITULO}>{t.extras}</h3>
+            <ul className="mt-5 grid gap-2.5 text-lg leading-snug md:mt-1">
+              {extras.map((x) => (
+                <li key={x.id} className="flex justify-between gap-5">
+                  <span className="text-st-crema/65">{x.nombre[lang]}</span>
+                  <span className="precio whitespace-nowrap">{pesos(x.precio)} MXN</span>
+                </li>
+              ))}
+            </ul>
           </div>
-
-          {extras.length > 0 && (
-            <Reveal>
-              <div className="mt-10 rounded-2xl border border-[var(--border)] p-5 sm:p-6 max-w-3xl mx-auto">
-                <h3 className="font-coolvetica text-2xl text-[var(--fg)] mb-3">{lang === "es" ? "Extras" : "Add-ons"}</h3>
-                <ul className="grid sm:grid-cols-2 gap-x-8">
-                  {extras.map((x) => (
-                    <li key={x.id} className="flex justify-between gap-4 py-2 border-b border-[var(--border)] text-sm">
-                      <span className="text-[var(--fg-2)]">{x.nombre[lang]}</span>
-                      <span className="text-[var(--fg)] font-medium whitespace-nowrap">+ {pesos(x.precio)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </Reveal>
-          )}
-        </div>
+        )}
       </section>
 
       {ejemplos.length > 0 && (
-        <section className="py-20 px-4 sm:px-6 bg-lgb-black">
-          <div className="max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-            {ejemplos.map((e) => (
-              <div key={e.src} className="relative aspect-square rounded-2xl overflow-hidden border border-white/10">
-                <Image src={e.src} alt={e.alt} fill className="object-cover" sizes="(max-width: 640px) 50vw, 25vw" />
-              </div>
-            ))}
-          </div>
+        <section className="grid grid-cols-2 gap-1.5 pb-24 sm:pb-32 lg:grid-cols-4">
+          {ejemplos.map((e) => (
+            <div key={e.src} className="relative aspect-square">
+              <Image src={e.src} alt={e.alt} fill className="object-cover" sizes="(max-width: 1024px) 50vw, 25vw" />
+            </div>
+          ))}
         </section>
       )}
 
-      {/* ¿Producimos tu tema? */}
-      <section className="py-20 px-4 sm:px-6 bg-[var(--surface)]">
-        <Reveal>
-          <div className="max-w-4xl mx-auto rounded-3xl border border-arido-red/30 bg-[var(--bg)] p-8 sm:p-12 text-center">
-            <h2 className="font-coolvetica text-3xl sm:text-5xl text-[var(--fg)]">
-              {lang === "es" ? "¿Tu tema salió de ARIDO?" : "Was your song made at ARIDO?"}
-            </h2>
-            <p className="text-[var(--fg-2)] mt-4 max-w-2xl mx-auto leading-relaxed">
-              {lang === "es"
-                ? "Ligamos tu portada, canvas y video a tu proyecto: trabajamos con tu master final y tu fecha de salida para que todo llegue junto. Y si pagas de contado, tu descuento de cliente frecuente también aplica aquí."
-                : "We link your cover, canvas and video to your project: we work from your final master and release date so everything lands together. Pay in full and your returning-client discount applies here too."}
-            </p>
-            <a
-              href={wa(lang === "es"
-                ? "Hola 👋 ya grabé mi tema con ustedes y quiero cotizar el diseño (portada, canvas o video)."
-                : "Hi 👋 I recorded my song with you and I'd like a quote for the visuals (cover, canvas or video).")}
-              target="_blank" rel="noopener noreferrer"
-              onClick={() => track("diseno_whatsapp", { servicio: "cliente_arido", precio: null })}
-              className="mt-7 inline-flex items-center gap-2 bg-arido-red text-white px-7 py-3.5 rounded-full font-medium hover:bg-arido-orange transition-all duration-300 hover:scale-105 active:scale-95"
-            >
-              <WhatsappIcon size={16} /> {lang === "es" ? "Ya grabé con ustedes" : "I recorded with you"}
-            </a>
-          </div>
-        </Reveal>
+      <section className="relative overflow-hidden">
+        <div aria-hidden="true" className="absolute right-0 bottom-0 aspect-[860/1440] h-full opacity-70 md:opacity-100">
+          <Image src="/studios/desierto.webp" alt="" fill unoptimized className="object-cover object-bottom" />
+          <div className="absolute inset-0 bg-linear-to-r from-st-noche to-transparent to-60%" />
+          <div className="absolute inset-0 bg-linear-to-b from-st-noche to-transparent to-40%" />
+          <div className="absolute inset-0 bg-linear-to-t from-st-noche to-transparent to-25%" />
+        </div>
+        <div className={`${ORILLA} relative py-28 sm:py-44`}>
+          <h2 className="max-w-[14ch] font-gotica text-[clamp(3.25rem,14vw,4.5rem)] leading-[0.95] sm:text-[clamp(4.5rem,6vw,6.5rem)]">{t.cliente.titulo}</h2>
+          <p className={`${TEXTO} mt-6 max-w-[40ch] sm:mt-8`}>{t.cliente.texto}</p>
+          <Pedir id="cliente_arido" mensaje={t.cliente.mensaje} className="mt-5">{t.cliente.accion}</Pedir>
+        </div>
       </section>
 
-      {/* Cómo funciona + preguntas */}
-      <section className="py-24 px-4 sm:px-6 bg-[var(--bg)]">
-        <div className="max-w-5xl mx-auto">
-          <Reveal>
-            <h2 className="font-coolvetica text-4xl sm:text-5xl text-[var(--fg)] text-center mb-12">
-              {lang === "es" ? "Cómo funciona" : "How it works"}
-            </h2>
-          </Reveal>
-          <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {PASOS[lang].map((p, i) => (
-              <Reveal key={p.t} delay={i * 70}>
-                <li className="list-none">
-                  <span className="font-coolvetica text-5xl text-arido-red">{i + 1}</span>
-                  <h3 className="font-coolvetica text-xl text-[var(--fg)] mt-2">{p.t}</h3>
-                  <p className="text-[var(--fg-2)] text-sm mt-1 leading-relaxed">{p.d}</p>
-                </li>
-              </Reveal>
+      <section className={`${ORILLA} grid gap-20 py-24 sm:py-32 lg:grid-cols-2 lg:gap-[6vw]`}>
+        <div>
+          <h2 className={TITULO}>{t.comoFunciona}</h2>
+          <ol className="mt-8 grid gap-7 sm:mt-10">
+            {t.pasos.map((p) => (
+              <li key={p.t}>
+                <h3 className="text-xl leading-tight sm:text-2xl">{p.t}</h3>
+                <p className="mt-1.5 max-w-[42ch] text-lg leading-snug text-st-crema/65">{p.d}</p>
+              </li>
             ))}
           </ol>
-
-          <div className="mt-20 max-w-3xl mx-auto">
-            <Reveal>
-              <h2 className="font-coolvetica text-3xl sm:text-4xl text-[var(--fg)] mb-6">
-                {lang === "es" ? "Preguntas" : "Questions"}
-              </h2>
-            </Reveal>
-            {FAQS[lang].map((f) => (
-              <details key={f.q} className="group border-b border-[var(--border)] py-4">
-                <summary className="flex items-center justify-between gap-4 cursor-pointer list-none text-[var(--fg)] font-medium">
-                  {f.q}
-                  <ChevronDown size={18} className="shrink-0 text-[var(--fg-2)] transition-transform group-open:rotate-180" />
-                </summary>
-                <p className="text-[var(--fg-2)] text-sm leading-relaxed mt-3">{f.a}</p>
-              </details>
-            ))}
+        </div>
+        <div>
+          <h2 className={TITULO}>{t.preguntas}</h2>
+          <div className="mt-6 sm:mt-8">
+            {t.faqs.map((f) => <Plegable key={f.q} titulo={f.q}>{f.a}</Plegable>)}
           </div>
         </div>
       </section>

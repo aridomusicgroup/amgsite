@@ -35,14 +35,14 @@ const CLASES = {
     ayuda: "Para escucharlo. Se comparte con el cliente solo si el estudio lo aprueba.",
     accept: "audio/mpeg,.mp3",
     valido: (n: string) => /\.mp3$/i.test(n),
-    error: "El previo tiene que ser un MP3 — es el único formato que se puede escuchar desde el panel.",
+    error: "El previo tiene que ser un MP3: es el único formato que se puede escuchar desde el panel.",
   },
   stem: {
     label: "Mandar mi pista",
     ayuda: "Tu grabación. Entra directo al proyecto del estudio.",
     accept: "audio/wav,audio/x-wav,.wav",
     valido: (n: string) => /\.wav$/i.test(n),
-    error: "La pista tiene que ser un WAV — un MP3 pierde calidad y ya no sirve para mezclar.",
+    error: "La pista tiene que ser un WAV: un MP3 pierde calidad y ya no sirve para mezclar.",
   },
 } as const;
 

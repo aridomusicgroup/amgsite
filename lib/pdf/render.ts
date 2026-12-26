@@ -1,10 +1,10 @@
-import { PDFDocument, StandardFonts, rgb, PDFFont, PDFPage } from "pdf-lib";
+import { PDFDocument, StandardFonts, PDFFont, PDFPage } from "pdf-lib";
+import type { Piel } from "./piel";
 
 /**
- * Renderer de documentos PDF por "bloques" (pdf-lib), estilo "Modernist":
- * acento rojo #ec3013, texto casi negro #201e1d, etiquetas en mayúsculas,
- * cuadrículas, tablas con divisores, firmas en fila y barra de pie. Compartido
- * por cotizaciones y contratos. Fuente Helvetica (pdf-lib estándar).
+ * Renderer de documentos PDF por "bloques" (pdf-lib): cuadrículas, tablas con
+ * divisores, firmas en fila y barra de pie. Compartido por cotizaciones y
+ * contratos. Los colores y trazos vienen de `piel.ts`. Fuente Helvetica.
  */
 
 export interface SigEntry {
@@ -21,13 +21,13 @@ export interface Block {
   align?: "center" | "left";
   indent?: number;
   muted?: boolean;
-  /** Texto en color de acento (rojo). */
+  /** Texto en color de acento. */
   accent?: boolean;
   /** Fila de dos columnas (concepto ··· importe). `th` = encabezado de tabla. */
   row?: { left: string; right: string; bold?: boolean; indent?: number; muted?: boolean; th?: boolean };
   /** Línea horizontal separadora. */
   rule?: boolean;
-  /** Etiqueta de sección: roja, mayúsculas, pequeña (ej. "CLIENTE", "DETALLE"). */
+  /** Etiqueta de sección, pequeña y en color (ej. "Cliente", "Detalle"). */
   sectionLabel?: string;
   /** Cuadrícula de datos nombre/valor en `cols` columnas (default 2). */
   grid?: { pairs: { name: string; value: string }[]; cols?: number };
@@ -36,6 +36,7 @@ export interface Block {
 }
 
 export interface RenderOpts {
+  piel: Piel;
   /** Pie de página simple (una línea centrada con folio). */
   footer?: string;
   /** Barra de pie: marca a la izquierda, folio a la derecha, con borde superior. */
@@ -68,14 +69,9 @@ export function sanitize(s: string): string {
 const PW = 612, PH = 792;
 const MARGIN = 54, BOTTOM = 60;
 
-// Paleta Modernist
-const INK = rgb(0.125, 0.118, 0.114);      // #201e1d
-const NEUTRAL = rgb(0.376, 0.365, 0.365);  // #605d5d
-const ACCENT = rgb(0.925, 0.188, 0.075);   // #ec3013
-const ACCENT7 = rgb(0.682, 0.094, 0.0);    // #ae1800
-const DIVIDER = rgb(0.72, 0.71, 0.71);
-
-export async function renderDocument(blocks: Block[], opts: RenderOpts = {}): Promise<Uint8Array> {
+export async function renderDocument(blocks: Block[], opts: RenderOpts): Promise<Uint8Array> {
+  const { tinta: INK, neutro: NEUTRAL, acento: ACCENT, etiqueta: ACCENT7, divisor: DIVIDER } = opts.piel;
+  const etiqueta = (t: string): string => (opts.piel.mayusculas ? t.toUpperCase() : t);
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -106,8 +102,13 @@ export async function renderDocument(blocks: Block[], opts: RenderOpts = {}): Pr
     while (s.length > 1 && f.widthOfTextAtSize(s + "...", size) > width) s = s.slice(0, -1);
     return s + "...";
   };
+  /** El texto en los renglones que pida; una sola palabra que no cabe (un correo) sí se corta. */
+  const renglones = (text: string, f: PDFFont, size: number, width: number): string[] =>
+    opts.piel.textoCompleto
+      ? wrapLines(text, f, size, width).map((l) => clip(l, f, size, width))
+      : [clip(text, f, size, width)];
   const ensure = (h: number) => { if (y - h < BOTTOM) { page = pdf.addPage([PW, PH]); y = PH - MARGIN; } };
-  const hr = (yy: number, thick = 2) =>
+  const hr = (yy: number, thick: number) =>
     page.drawLine({ start: { x: MARGIN, y: yy }, end: { x: PW - MARGIN, y: yy }, thickness: thick, color: DIVIDER });
 
   // ── Encabezado con logo (solo página 1) ──
@@ -125,7 +126,7 @@ export async function renderDocument(blocks: Block[], opts: RenderOpts = {}): Pr
     }
     if (h.rightLabel) {
       const s = 10;
-      const t = h.rightLabel.toUpperCase();
+      const t = etiqueta(h.rightLabel);
       const tw = bold.widthOfTextAtSize(t, s);
       page.drawText(t, { x: PW - MARGIN - tw, y: y - s - 2, size: s, font: bold, color: ACCENT7 });
     }
@@ -135,8 +136,8 @@ export async function renderDocument(blocks: Block[], opts: RenderOpts = {}): Pr
       page.drawText(h.rightTitle, { x: PW - MARGIN - tw, y: y - s - 16, size: s, font: bold, color: INK });
     }
     y = logoBottom - 16;
-    hr(y);
-    y -= 16;
+    hr(y, opts.piel.lineaMarco);
+    y -= opts.piel.aireEncabezado;
   }
 
   for (const b of blocks) {
@@ -145,7 +146,7 @@ export async function renderDocument(blocks: Block[], opts: RenderOpts = {}): Pr
     // ── Etiqueta de sección ──
     if (b.sectionLabel) {
       ensure(20);
-      page.drawText(b.sectionLabel.toUpperCase(), { x: MARGIN, y, size: 10.5, font: bold, color: ACCENT7 });
+      page.drawText(etiqueta(b.sectionLabel), { x: MARGIN, y, size: 10.5, font: bold, color: ACCENT7 });
       y -= 16;
       continue;
     }
@@ -157,15 +158,17 @@ export async function renderDocument(blocks: Block[], opts: RenderOpts = {}): Pr
       let i = 0;
       const pairs = b.grid.pairs;
       while (i < pairs.length) {
-        ensure(30);
+        const fila = pairs.slice(i, i + cols).map((p) => ({ name: p.name, valor: renglones(p.value, font, 10.5, colW - 8) }));
+        const alto = 30 + (Math.max(1, ...fila.map((p) => p.valor.length)) - 1) * 13;
+        ensure(alto);
         const rowY = y;
-        for (let c = 0; c < cols && i < pairs.length; c++, i++) {
-          const p = pairs[i];
+        fila.forEach((p, c) => {
           const x = MARGIN + c * colW;
           page.drawText(clip(p.name, font, 8.5, colW - 8), { x, y: rowY, size: 8.5, font, color: NEUTRAL });
-          page.drawText(clip(p.value, font, 10.5, colW - 8), { x, y: rowY - 13, size: 10.5, font, color: INK });
-        }
-        y = rowY - 30;
+          p.valor.forEach((l, k) => page.drawText(l, { x, y: rowY - 13 * (k + 1), size: 10.5, font, color: INK }));
+        });
+        i += cols;
+        y = rowY - alto;
       }
       continue;
     }
@@ -174,15 +177,16 @@ export async function renderDocument(blocks: Block[], opts: RenderOpts = {}): Pr
     if (b.signature) {
       const n = b.signature.length;
       const colW = maxW / n;
-      const areaH = 44;
-      ensure(areaH + 44);
+      const { alto: areaH, ajusta } = opts.piel.firma;
+      ensure(areaH + (ajusta ? 26 : 44));
       const baseY = y;
       b.signature.forEach((s, idx) => {
         const cx = MARGIN + idx * colW + colW / 2;
         const sig = s.sig === "luis" ? sigLuis : s.sig === "eliud" ? sigEliud : null;
         if (sig) {
-          const sw = 95;
-          const sh = (sig.height / sig.width) * sw;
+          const proporcion = sig.height / sig.width;
+          const sw = ajusta ? Math.min(95, (areaH - 4) / proporcion) : 95;
+          const sh = proporcion * sw;
           page.drawImage(sig, { x: cx - sw / 2, y: baseY - areaH + 4, width: sw, height: sh });
         }
         const lineY = baseY - areaH;
@@ -198,7 +202,7 @@ export async function renderDocument(blocks: Block[], opts: RenderOpts = {}): Pr
     }
 
     // ── Línea separadora ──
-    if (b.rule) { ensure(6); hr(y, b.accent ? 2 : 1.2); y -= 4; continue; }
+    if (b.rule) { ensure(6); hr(y + opts.piel.separador.sube, b.accent ? opts.piel.lineaMarco : opts.piel.lineaCuerpo); y -= opts.piel.separador.baja; continue; }
 
     // ── Fila de dos columnas (line item / total) ──
     if (b.row) {
@@ -206,15 +210,17 @@ export async function renderDocument(blocks: Block[], opts: RenderOpts = {}): Pr
       const size = th ? 9 : (b.size ?? 11);
       const f = b.row.bold || th ? bold : font;
       const color = th ? NEUTRAL : (b.row.muted ? NEUTRAL : INK);
-      const lh = size + (th ? 8 : 8);
-      ensure(lh);
+      const lh = size + 8;
       const indent = b.row.indent ?? 0;
-      const left = th ? b.row.left.toUpperCase() : b.row.left;
-      const right = th ? b.row.right.toUpperCase() : b.row.right;
+      const left = th ? etiqueta(b.row.left) : b.row.left;
+      const right = th ? etiqueta(b.row.right) : b.row.right;
       const rightW = f.widthOfTextAtSize(right, size);
-      page.drawText(clip(left, f, size, maxW - indent - rightW - 12), { x: MARGIN + indent, y, size, font: f, color });
+      const concepto = renglones(left, f, size, maxW - indent - rightW - 12);
+      const extra = (concepto.length - 1) * (size + 4);
+      ensure(lh + extra);
+      concepto.forEach((l, k) => page.drawText(l, { x: MARGIN + indent, y: y - k * (size + 4), size, font: f, color }));
       page.drawText(right, { x: PW - MARGIN - rightW, y, size, font: f, color });
-      y -= lh;
+      y -= lh + extra;
       continue;
     }
 
@@ -240,7 +246,7 @@ export async function renderDocument(blocks: Block[], opts: RenderOpts = {}): Pr
     const fb = opts.footerBar;
     pages.forEach((p, i) => {
       const fy = 40;
-      p.drawLine({ start: { x: MARGIN, y: fy + 12 }, end: { x: PW - MARGIN, y: fy + 12 }, thickness: 2, color: DIVIDER });
+      p.drawLine({ start: { x: MARGIN, y: fy + 12 }, end: { x: PW - MARGIN, y: fy + 12 }, thickness: opts.piel.lineaMarco, color: DIVIDER });
       p.drawText(fb.left, { x: MARGIN, y: fy, size: 8, font, color: NEUTRAL });
       const rt = `${fb.right} · pág. ${i + 1}/${pages.length}`;
       p.drawText(rt, { x: PW - MARGIN - font.widthOfTextAtSize(rt, 8), y: fy, size: 8, font, color: NEUTRAL });

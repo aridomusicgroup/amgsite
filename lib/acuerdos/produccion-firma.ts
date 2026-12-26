@@ -7,11 +7,12 @@ import { renderAcuerdo } from "./acuerdo-cliente";
 import { sellarInvitacion, type Invitacion } from "./invitaciones";
 import { ACUERDO_PRODUCCION_VERSION, fechaLarga } from "./produccion";
 import { cargarCotAcuerdo, firmaDeProduccion, marcarProyectosDeCotizacion, textoParaFirmar } from "./produccion-server";
+import { REMITENTE } from "@/lib/correo-marca";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
 
-const FROM = "Latino Gang Beats <pedidos@aridomusicgroup.com>";
+const FROM = REMITENTE.pedidos;
 
 export type ResultadoFirma = { ok: true } | { ok: false; status: number; error: string };
 

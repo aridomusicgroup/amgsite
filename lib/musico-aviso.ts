@@ -7,6 +7,7 @@ import { archivoDeReferencia } from "@/lib/musico-referencia";
 import { elegirPaquete } from "@/lib/musico-paquete";
 import { DOMAINS } from "@/lib/site";
 import type { ResultadoAviso } from "@/lib/render-aviso";
+import { REMITENTE } from "@/lib/correo-marca";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
@@ -133,7 +134,7 @@ export async function avisarMusicoDeRender(sb: SB, jobId: string): Promise<Resul
   try {
     const resend = new Resend(key);
     await resend.emails.send({
-      from: "Latino Gang Beats <acceso@aridomusicgroup.com>",
+      from: REMITENTE.acceso,
       to: correo,
       subject: mail.subject,
       html: mail.html,

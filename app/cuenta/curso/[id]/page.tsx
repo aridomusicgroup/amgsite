@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { metaStudios } from "@/lib/studios-meta";
 import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, PlayCircle, Award, Download } from "lucide-react";
@@ -12,7 +12,7 @@ import { BitacoraPractica } from "@/components/cuenta/curso/BitacoraPractica";
 import { CtaLeccion } from "@/components/cuenta/curso/CtaLeccion";
 import { PreventaAlumno } from "@/components/cuenta/curso/PreventaAlumno";
 
-export const metadata: Metadata = { title: "Mi curso — Árido Music Group", robots: { index: false } };
+export const metadata = metaStudios({ titulo: "Mi curso", indexar: false });
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ id: string }> };

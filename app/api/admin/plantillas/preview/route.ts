@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
       monto: tipo === "exclusiva" ? 600 : 8600,
       concepto: "Beat de ejemplo",
       cliente: CLIENTE_DEMO,
-    });
+    }, tipo as ContractTipo);
   } else {
     return NextResponse.json({ error: "Tipo de plantilla inválido." }, { status: 400 });
   }

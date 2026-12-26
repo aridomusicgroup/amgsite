@@ -1,6 +1,6 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import Image from "next/image";
+import { LogoStudios } from "@/components/portal/PortalMarco";
+import { metaStudios } from "@/lib/studios-meta";
 import { ArrowLeft, Clock, FolderDown, Lock } from "lucide-react";
 import { getCustomerEmail } from "@/lib/cuenta-auth";
 import { getPedidoDetalle, rendersDelPedido, rendersEnCursoDelPedido, entregaDelPedido, comentariosDelPedido } from "@/lib/cuenta-cliente";
@@ -16,11 +16,7 @@ import { RendersPedido } from "@/components/cuenta/RendersPedido";
 import { SOCIALS } from "@/lib/site";
 import { WhatsappIcon } from "@/components/shared/BrandIcons";
 
-export const metadata: Metadata = {
-  title: "Mi pedido — Latino Gang Beats",
-  robots: { index: false },
-  icons: { icon: "/icon-lgb.png" },
-};
+export const metadata = metaStudios({ titulo: "Mi pedido", indexar: false });
 
 export const dynamic = "force-dynamic";
 
@@ -63,7 +59,7 @@ export default async function PedidoPage({ params }: Props) {
     <main className="min-h-screen bg-lgb-black text-white">
       <header className="border-b border-white/5">
         <div className="max-w-2xl mx-auto px-5 py-4 flex items-center justify-between">
-          <Image src="/logos/lgb-hero.png" alt="Latino Gang Beats" width={120} height={34} className="h-7 w-auto object-contain" />
+          <LogoStudios />
           <a href="/cuenta" className="flex items-center gap-1.5 text-white/40 hover:text-white text-xs transition-colors">
             <ArrowLeft size={13} /> Mi cuenta
           </a>
@@ -83,7 +79,7 @@ export default async function PedidoPage({ params }: Props) {
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-medium text-white">Tus entregables están listos</span>
-              <span className="block text-white/50 text-xs">Toca para abrir tus archivos 🎧</span>
+              <span className="block text-white/50 text-xs">Toca para abrir tus archivos</span>
             </span>
           </a>
         )}
@@ -107,7 +103,7 @@ export default async function PedidoPage({ params }: Props) {
             <Clock size={36} strokeWidth={1.2} className="mx-auto mb-4 text-lgb-red" />
             <h1 className="font-coolvetica text-2xl mb-1">{d.concepto}</h1>
             <p className="text-white/50 text-sm">
-              Estamos preparando tu producción. Muy pronto verás aquí el avance paso a paso. 🌵
+              Estamos preparando tu producción. Muy pronto verás aquí el avance paso a paso.
             </p>
             {/* Aún sin etapas que mostrar, pero si ya hay fecha comprometida el
                 cliente merece verla desde el primer día. */}
@@ -135,7 +131,7 @@ export default async function PedidoPage({ params }: Props) {
                 <Lock size={18} />
               </span>
               <div className="min-w-0">
-                <p className="text-sm font-medium text-white">Tus archivos finales ya están listos 🎉</p>
+                <p className="text-sm font-medium text-white">Tus archivos finales ya están listos</p>
                 <p className="text-white/55 text-xs mt-1 leading-relaxed">
                   Se desbloquean en cuanto quede liquidado el saldo de <b className="text-white">{saldoTxt}</b>.
                   Tus previos siguen aquí abajo para escucharlos.
@@ -171,7 +167,7 @@ export default async function PedidoPage({ params }: Props) {
             href={SOCIALS.whatsapp}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 bg-[#25D366]/15 text-[#25D366] border border-[#25D366]/30 px-5 py-2.5 rounded-full text-sm hover:bg-[#25D366]/25 transition-colors"
+            className="inline-flex items-center gap-2 border border-white/30 px-5 py-2.5 text-sm hover:border-white transition-colors"
           >
             <WhatsappIcon size={14} /> Escríbenos por WhatsApp
           </a>

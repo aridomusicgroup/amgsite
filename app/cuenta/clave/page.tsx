@@ -1,8 +1,9 @@
 "use client";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Image from "next/image";
-import { Lock, Loader2, ArrowLeft } from "lucide-react";
+import { Acceso } from "@/components/portal/Acceso";
+import { CampoTexto } from "@/components/portal/CampoTexto";
+import { BOTON, ERROR } from "@/components/studios/estilos";
 
 function ClaveForm() {
   const router = useRouter();
@@ -37,60 +38,32 @@ function ClaveForm() {
 
   if (!token) {
     return (
-      <div className="text-center">
-        <p className="text-white/70 text-sm mb-4">El enlace no es válido o ya se usó.</p>
-        <a href="/cuenta/login" className="text-lgb-red text-sm hover:underline">Pedir uno nuevo</a>
-      </div>
+      <>
+        <p className={ERROR}>El enlace no es válido o ya se usó.</p>
+        <a href="/cuenta/login" className={`${BOTON} mt-8`}>Pedir uno nuevo</a>
+      </>
     );
   }
 
   return (
-    <form onSubmit={guardar} className="flex flex-col gap-3">
-      <div className="relative">
-        <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30" />
-        <input
-          type="password" required value={pw} onChange={(e) => setPw(e.target.value)}
-          placeholder="Nueva contraseña (mín. 8)"
-          className="w-full bg-white/5 border border-white/10 text-white placeholder-white/30 rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:border-lgb-red/50"
-        />
-      </div>
-      <div className="relative">
-        <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/30" />
-        <input
-          type="password" required value={pw2} onChange={(e) => setPw2(e.target.value)}
-          placeholder="Repite la contraseña"
-          className="w-full bg-white/5 border border-white/10 text-white placeholder-white/30 rounded-xl pl-10 pr-4 py-3 text-sm focus:outline-none focus:border-lgb-red/50"
-        />
-      </div>
-      {error && <p className="text-lgb-red text-xs">{error}</p>}
-      <button
-        type="submit" disabled={busy}
-        className="w-full bg-lgb-red text-white py-3 rounded-xl font-medium flex items-center justify-center gap-2 hover:bg-red-700 transition-all disabled:opacity-50 cursor-pointer"
-      >
-        {busy ? <><Loader2 size={16} className="animate-spin" /> Guardando…</> : "Guardar y entrar"}
-      </button>
+    <form onSubmit={guardar} className="flex flex-col gap-6">
+      <CampoTexto etiqueta="Nueva contraseña (mínimo 8 caracteres)" type="password" autoComplete="new-password" required
+        value={pw} onChange={(e) => setPw(e.target.value)} />
+      <CampoTexto etiqueta="Repite la contraseña" type="password" autoComplete="new-password" required
+        value={pw2} onChange={(e) => setPw2(e.target.value)} />
+      {error && <p role="alert" className={ERROR}>{error}</p>}
+      <button type="submit" disabled={busy} className={BOTON}>{busy ? "Guardando…" : "Guardar y entrar"}</button>
     </form>
   );
 }
 
 export default function CuentaClave() {
   return (
-    <main className="min-h-screen bg-lgb-black flex items-center justify-center px-6">
-      <div className="w-full max-w-sm">
-        <div className="flex justify-center mb-8">
-          <Image src="/logos/lgb-hero.png" alt="Latino Gang Beats" width={180} height={51} className="h-12 w-auto object-contain" />
-        </div>
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
-          <h1 className="text-white font-coolvetica text-2xl mb-1">Crea tu contraseña</h1>
-          <p className="text-white/40 text-sm mb-6">Elige una contraseña para entrar a tu cuenta.</p>
-          <Suspense fallback={<Loader2 size={20} className="animate-spin text-white/40 mx-auto" />}>
-            <ClaveForm />
-          </Suspense>
-        </div>
-        <a href="/cuenta/login" className="flex items-center justify-center gap-1.5 text-white/40 hover:text-white text-xs mt-6 transition-colors">
-          <ArrowLeft size={12} /> Volver al inicio de sesión
-        </a>
-      </div>
-    </main>
+    <Acceso titulo="Crea tu contraseña" texto="Con ella entras a tu cuenta."
+      pie={<a href="/cuenta/login" className="self-start text-base text-st-crema/70 hover:text-st-crema">Volver a entrar</a>}>
+      <Suspense fallback={null}>
+        <ClaveForm />
+      </Suspense>
+    </Acceso>
   );
 }

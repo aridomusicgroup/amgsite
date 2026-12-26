@@ -9,6 +9,7 @@ import { entregaListaEmail, entregaRetenidaEmail } from "@/lib/emails";
 import { tokenDePago } from "@/lib/pago-token";
 import { pasoDe, ESPERA_PROYECTO, ESPERA_TEMA, type PasoEntrega } from "@/lib/pasos-entrega";
 import { moverAEntregado } from "@/lib/proyecto-estado";
+import { REMITENTE } from "@/lib/correo-marca";
 
 /**
  * La entrega de una producción, de "Aprobada" a "ya lo tiene el cliente".
@@ -35,7 +36,7 @@ type SB = any;
 type Fila = Record<string, any>;
 
 const SITE = "https://aridomusicgroup.com";
-const FROM = "Latino Gang Beats <acceso@aridomusicgroup.com>";
+const FROM = REMITENTE.acceso;
 const ACTIVOS = ["cola", "produccion", "revision"];
 const EN_VUELO = ["pendiente", "renderizando", "subiendo"];
 const TIPOS_ALBUM = ["ep", "album"];

@@ -7,11 +7,12 @@ import { QuoteItem } from "@/lib/pdf/quote";
 import { contratoEmail } from "@/lib/emails";
 import { registrarActividad, nombreDeActor } from "@/lib/actividad";
 import { destinatariosDe } from "@/lib/destinatarios";
+import { REMITENTE } from "@/lib/correo-marca";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const FROM = "Latino Gang Beats <pedidos@aridomusicgroup.com>";
+const FROM = REMITENTE.pedidos;
 
 export async function POST(req: NextRequest) {
   const s = await getSession();

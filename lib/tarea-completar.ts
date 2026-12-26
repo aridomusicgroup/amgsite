@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { progresoTareaEmail } from "@/lib/emails";
 import { entregaTrasPalomear, entregaParaQuienPalomeo, type EntregaLista } from "@/lib/entrega";
 import { avanzarEstadoPorTareas } from "@/lib/estado-auto";
+import { REMITENTE } from "@/lib/correo-marca";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
@@ -38,7 +39,7 @@ export async function notificarProgresoCliente(sb: SB, proyectoId: string, tarea
   });
   const resend = new Resend(key);
   await resend.emails.send({
-    from: "Latino Gang Beats <acceso@aridomusicgroup.com>",
+    from: REMITENTE.acceso,
     to: email,
     subject: mail.subject,
     html: mail.html,

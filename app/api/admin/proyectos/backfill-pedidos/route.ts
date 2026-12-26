@@ -5,6 +5,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { crearPedidoDeProyecto, TIPOS_NO_CLIENTE } from "@/lib/pedido-sync";
 import { clienteAccesoEmail } from "@/lib/emails";
 import { DOMAINS } from "@/lib/site";
+import { REMITENTE } from "@/lib/correo-marca";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -77,7 +78,7 @@ export async function POST() {
         });
         const resend = new Resend(process.env.RESEND_API_KEY);
         await resend.emails.send({
-          from: "Latino Gang Beats <acceso@aridomusicgroup.com>",
+          from: REMITENTE.acceso,
           to: email,
           subject,
           html,

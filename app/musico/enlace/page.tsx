@@ -1,14 +1,9 @@
-import type { Metadata } from "next";
-import Image from "next/image";
-import { Mail } from "lucide-react";
 import { SOCIALS } from "@/lib/site";
+import { metaStudios } from "@/lib/studios-meta";
+import { Acceso } from "@/components/portal/Acceso";
 import { PedirEnlace } from "@/components/musico/PedirEnlace";
-import { WhatsappIcon } from "@/components/shared/BrandIcons";
 
-export const metadata: Metadata = {
-  title: "Tu enlace — ARIDO",
-  robots: { index: false },
-};
+export const metadata = metaStudios({ titulo: "Tu enlace", indexar: false });
 
 export const dynamic = "force-dynamic";
 
@@ -34,30 +29,13 @@ export default async function EnlaceMusicoPage({ searchParams }: {
   const motivo = MOTIVOS[e ?? ""] ?? "Ese enlace no es válido.";
 
   return (
-    <main className="min-h-screen bg-lgb-black text-white flex items-center justify-center p-6">
-      <div className="w-full max-w-sm text-center">
-        <Image src="/logos/arido-blanco.png" alt="ARIDO" width={140} height={46}
-          className="h-10 w-auto object-contain mx-auto mb-8" />
-
-        <div className="rounded-2xl border border-white/8 bg-white/[0.03] p-6">
-          <Mail size={22} className="text-lgb-red mx-auto mb-3" />
-          <p className="text-sm text-white/70 leading-relaxed">{motivo}</p>
-          <p className="text-xs text-white/35 mt-3 leading-relaxed">
-            Entras con un enlace, no con contraseña. Este portal es aparte del de clientes:
-            si intentaste entrar ahí con tu correo, por eso no te llegó nada.
-          </p>
-          <PedirEnlace />
-        </div>
-
-        <a
-          href={SOCIALS.whatsapp}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 mt-5 text-sm text-white/50 hover:text-white transition-colors"
-        >
-          <WhatsappIcon className="w-4 h-4" /> ¿Sigue sin llegar? Escríbenos
-        </a>
-      </div>
-    </main>
+    <Acceso titulo="Tu enlace" texto={motivo}
+      pie={<a href={SOCIALS.whatsapp} target="_blank" rel="noopener noreferrer" className="self-start text-base text-st-crema/70 hover:text-st-crema">¿Sigue sin llegar? Escríbenos por WhatsApp</a>}>
+      <PedirEnlace />
+      <p className="mt-8 leading-snug text-st-crema/65">
+        Entras con un enlace, no con contraseña. Este portal es aparte del de clientes:
+        si intentaste entrar ahí con tu correo, por eso no te llegó nada.
+      </p>
+    </Acceso>
   );
 }

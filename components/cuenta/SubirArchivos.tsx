@@ -69,7 +69,7 @@ export function SubirArchivos({ pedidoId }: { pedidoId: string }) {
     // El único tope es el espacio del proyecto (ver Pedidos → Almacenamiento).
     // Éste es el aviso rápido; el que vale lo revisa el servidor al abrir la sesión.
     if (espacio && espacio.limiteBytes > 0 && espacio.usadoBytes + file.size > espacio.limiteBytes) {
-      setError(`"${file.name}" no cabe — ya usaste ${formatoTamano(espacio.usadoBytes)} de ${formatoTamano(espacio.limiteBytes)} disponibles. Contáctanos si necesitas más espacio.`);
+      setError(`"${file.name}" no cabe: ya usaste ${formatoTamano(espacio.usadoBytes)} de ${formatoTamano(espacio.limiteBytes)} disponibles. Contáctanos si necesitas más espacio.`);
       return;
     }
 
@@ -147,7 +147,7 @@ export function SubirArchivos({ pedidoId }: { pedidoId: string }) {
             <Upload size={22} className="mx-auto mb-2 text-white/30" />
             <p className="text-white/60 text-sm">Arrastra un archivo aquí o toca para elegir</p>
             <p className="text-white/30 text-xs mt-1">
-              Referencias, letras, audios{espacio && espacio.limiteBytes > 0 ? ` — hasta ${formatoTamano(espacio.limiteBytes - espacio.usadoBytes)} disponibles` : ""}
+              Referencias, letras, audios{espacio && espacio.limiteBytes > 0 ? `, hasta ${formatoTamano(espacio.limiteBytes - espacio.usadoBytes)} disponibles` : ""}
             </p>
           </>
         )}

@@ -1,38 +1,34 @@
 import type { Metadata } from "next";
-import { AridoNavbar } from "@/components/arido/Navbar";
-import { AridoHero } from "@/components/arido/Hero";
-import { AridoServices } from "@/components/arido/Services";
-import { AridoCursos } from "@/components/arido/Cursos";
-import { getCursosEnVenta } from "@/lib/cursos-publico";
-import { AridoWork } from "@/components/arido/Work";
-import { LGBGateway } from "@/components/arido/LGBGateway";
-import { AridoContact } from "@/components/arido/Contact";
-import { AridoFooter } from "@/components/arido/Footer";
+import { StudiosMarco } from "@/components/studios/Marco";
+import { StudiosHero } from "@/components/studios/Hero";
+import { StudiosEstudio } from "@/components/studios/Estudio";
+import { StudiosCanciones } from "@/components/studios/Canciones";
+import { StudiosCierre } from "@/components/studios/Cierre";
 
-// Estático, pero con los cursos al día: el panel y las ventas lo refrescan al momento (revalidatePath).
-export const revalidate = 300;
+const DESCRIPCION =
+  "Estudio de producción y grabación de regional mexicano en San Luis Potosí. Producimos, grabamos, mezclamos y masterizamos corridos tumbados, bélicos y sierreño.";
 
 export const metadata: Metadata = {
-  title: "Árido Music Group — Casa Productora de Regional Mexicano",
-  description:
-    "Casa productora 100% mexicana del altiplano potosino. Producción de corridos tumbados, grabación, mezcla, masterización y beats. The sound hotter than the sun. 🌵",
+  title: "Arido Studios | Producción de regional mexicano",
+  description: DESCRIPCION,
   keywords: [
+    "arido studios",
+    "arido music group",
     "casa productora regional mexicano",
     "producción de corridos",
     "corridos tumbados",
     "productor musical méxico",
-    "arido music group",
     "latino gang beats",
     "mezcla y masterización",
   ],
   alternates: { canonical: "https://aridomusicgroup.com" },
+  icons: { icon: "/icon-studios.png", apple: "/apple-icon-studios.png" },
   openGraph: {
-    title: "Árido Music Group — The sound hotter than the sun",
-    description:
-      "Casa productora 100% mexicana de regional mexicano. Producción, grabación, mezcla y beats.",
+    title: "Arido Studios | Producción de regional mexicano",
+    description: DESCRIPCION,
     url: "https://aridomusicgroup.com",
-    siteName: "Árido Music Group",
-    images: [{ url: "/og-arido.png", width: 1200, height: 630 }],
+    siteName: "Arido Studios",
+    images: [{ url: "/og-studios.jpg", width: 1200, height: 630 }],
     locale: "es_MX",
     type: "website",
   },
@@ -41,11 +37,12 @@ export const metadata: Metadata = {
 const orgJsonLd = {
   "@context": "https://schema.org",
   "@type": "Organization",
-  name: "Árido Music Group",
+  name: "Arido Studios",
+  alternateName: ["Árido Music Group", "Arido Music Group"],
+  parentOrganization: { "@type": "Organization", name: "Arido Music Group" },
   url: "https://aridomusicgroup.com",
-  logo: "https://aridomusicgroup.com/icon-arido.png",
-  description:
-    "Casa productora 100% mexicana de regional mexicano: producción, grabación, mezcla, masterización y beats.",
+  logo: "https://aridomusicgroup.com/icon-studios.png",
+  description: DESCRIPCION,
   email: "latinogangbeats@gmail.com",
   telephone: "+52-488-178-0213",
   address: { "@type": "PostalAddress", addressRegion: "San Luis Potosí", addressCountry: "MX" },
@@ -57,23 +54,17 @@ const orgJsonLd = {
   ],
 };
 
-export default async function Home() {
-  const cursos = await getCursosEnVenta();
+export default function Home() {
   return (
-    <main>
+    <StudiosMarco>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd).replace(/</g, "\\u003c") }}
       />
-      <AridoNavbar />
-      <AridoHero />
-      {/* "Quiénes somos" oculta (23-oct). Para volver: importar AridoAbout de "@/components/arido/About", poner <AridoAbout /> aquí y devolver el link "Nosotros" en Navbar.tsx y Footer.tsx */}
-      <AridoServices />
-      <AridoCursos cursos={cursos} />
-      <AridoWork />
-      <LGBGateway />
-      <AridoContact />
-      <AridoFooter />
-    </main>
+      <StudiosHero />
+      <StudiosEstudio />
+      <StudiosCanciones />
+      <StudiosCierre />
+    </StudiosMarco>
   );
 }

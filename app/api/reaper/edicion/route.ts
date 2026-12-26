@@ -6,6 +6,7 @@ import { pushAEmails, destinoProyectoTab, conProyecto } from "@/lib/push";
 import { registrarActividad } from "@/lib/actividad";
 import { Resend } from "resend";
 import { edicionListaEmail } from "@/lib/emails";
+import { REMITENTE } from "@/lib/correo-marca";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -238,7 +239,7 @@ async function mandarCorreo(sb: any, d: {
     });
 
     await new Resend(key).emails.send({
-      from: "Latino Gang Beats <acceso@aridomusicgroup.com>",
+      from: REMITENTE.acceso,
       to: d.correo,
       subject: mail.subject,
       html: mail.html,

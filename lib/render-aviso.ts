@@ -2,6 +2,7 @@ import "server-only";
 import { Resend } from "resend";
 import { renderListoEmail } from "@/lib/emails";
 import { finiquitadoProyecto, retenidoHastaLiquidar } from "@/lib/entrega";
+import { REMITENTE } from "@/lib/correo-marca";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
@@ -84,7 +85,7 @@ export async function avisarClienteDeRender(sb: SB, jobId: string): Promise<Resu
   try {
     const resend = new Resend(key);
     await resend.emails.send({
-      from: "Latino Gang Beats <acceso@aridomusicgroup.com>",
+      from: REMITENTE.acceso,
       to: correo,
       subject: mail.subject,
       html: mail.html,

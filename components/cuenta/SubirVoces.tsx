@@ -122,7 +122,7 @@ export function SubirVoces({ pedidoId }: { pedidoId: string }) {
         }
         await cargar();
       } catch (e) {
-        setError(`“${f.name}”: ${e instanceof Error ? e.message : "no se pudo subir"}${i < files.length - 1 ? " — las que seguían no se subieron." : ""}`);
+        setError(`“${f.name}”: ${e instanceof Error ? e.message : "no se pudo subir"}${i < files.length - 1 ? ". Las que seguían no se subieron." : ""}`);
         break; // parar: si siguieran, cambiaría el orden de los canales
       }
     }
@@ -179,7 +179,7 @@ export function SubirVoces({ pedidoId }: { pedidoId: string }) {
             <div className="w-full max-w-xs h-1.5 bg-white/10 rounded-full overflow-hidden">
               <div className="h-full bg-lgb-red transition-all" style={{ width: `${subiendo.pct}%` }} />
             </div>
-            {subiendo.faltan > 0 && <p className="text-white/30 text-xs">Faltan {subiendo.faltan} — no cierres esta página</p>}
+            {subiendo.faltan > 0 && <p className="text-white/30 text-xs">Faltan {subiendo.faltan}, no cierres esta página</p>}
           </div>
         ) : (
           <>

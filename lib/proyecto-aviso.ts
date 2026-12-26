@@ -4,6 +4,7 @@ import { proyectoCreadoEmail } from "@/lib/emails";
 import { esProyectoDeCliente } from "@/lib/pedido-sync";
 import { tipoLlevaMusica } from "@/lib/detalles-cliente";
 import { registrarActividad } from "@/lib/actividad";
+import { REMITENTE } from "@/lib/correo-marca";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SB = any;
@@ -73,7 +74,7 @@ export async function avisarProyectoCreado(
 
     // Resend no lanza en errores de la API (dominio sin verificar, llave mala…): devuelve `error`.
     const { error: errEnvio } = await new Resend(key).emails.send({
-      from: "Latino Gang Beats <acceso@aridomusicgroup.com>",
+      from: REMITENTE.acceso,
       to: correo,
       subject: mail.subject,
       html: mail.html,

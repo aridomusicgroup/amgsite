@@ -43,7 +43,7 @@ export default function Page() {
     proyectoUrl: "https://drive.google.com/file/d/1zIpPrOyEcToReApEr_0123456789abcdef/view",
   });
   return (
-    <main className="min-h-screen bg-lgb-black text-white p-4 sm:p-8">
+    <main data-studios data-portal className="min-h-screen bg-lgb-black text-white p-4 sm:p-8">
       <div className="max-w-xl mx-auto space-y-6">
         <p className="text-xs text-white/40">Así lo ve Charly (lo graba Diego): consulta, sin subir.</p>
         <TarjetaAsignacion a={cachorras} teGraba="Diego guerra" codigo={null} />

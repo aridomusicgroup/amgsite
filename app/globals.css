@@ -24,6 +24,14 @@
   --color-arido-tinta: #241a12;
   --color-arido-noche: #140c06;
 
+  /* ARIDO STUDIOS (rebranding dic-2026): códigos escritos en "Arido Studios Brand.jpg" */
+  --color-st-borgona: #7b273c;
+  --color-st-marron: #443a30;
+  --color-st-carbon: #2f2f2f;
+  --color-st-noche: #0f0e0e; /* el carbón del manual, de noche: fondo de la portada */
+  --color-st-crema: #fff6e7;
+  --color-st-carmesi: #c42f42;
+
   /* LGB brand colors */
   --color-lgb-black: #0a0a0a;
   --color-lgb-dark: #111111;
@@ -35,6 +43,7 @@
   /* Fonts */
   --font-coolvetica: "Twemoji Country Flags", "Coolvetica", sans-serif;
   --font-asphaltic: "Asphaltic Grain", serif;
+  --font-gotica: "Thannhaeuser", "Coolvetica", serif;
 
   /* Animations */
   --animate-fade-in: fadeIn 0.6s ease-out forwards;
@@ -77,6 +86,13 @@
   font-family: "Coolvetica";
   src: url("/fonts/Coolvetica-HvComp.otf") format("opentype");
   font-weight: 700;
+  font-display: swap;
+}
+/* Gótica de Arido Studios: CAT Schmalfette Thannhaeuser, de Peter Wiegel (licencia OFL). */
+@font-face {
+  font-family: "Thannhaeuser";
+  src: url("/fonts/Thannhaeuser.ttf") format("truetype");
+  font-weight: 400;
   font-display: swap;
 }
 /* La demo de Asphaltic Grain no trae números: cubre todo EXCEPTO dígitos */
@@ -276,6 +292,50 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .reveal { opacity: 1; transform: none; transition: none; }
   .marquee { animation: none; }
+}
+/* Arido Studios: de noche siempre, aunque el visitante tenga el tema claro. Incluye el rebote
+   del iPhone, la barra de la orilla y los componentes viejos que pintan con estas variables. */
+html:has([data-studios]) {
+  --bg: var(--color-st-noche);
+  --bg-2: #1a1817;
+  --surface: #1a1817;
+  --fg: var(--color-st-crema);
+  --fg-2: rgba(255, 246, 231, 0.7);
+  --accent: var(--color-st-borgona);
+  --border: rgba(255, 246, 231, 0.18);
+  --nav-bg: var(--color-st-noche);
+  color-scheme: dark;
+}
+/* Cuenta, músicos y firma: mismos componentes, con la piel de Arido Studios. Las utilidades de
+   Tailwind v4 leen estas variables, así que cambian de golpe sin editar cada clase. */
+[data-portal] {
+  --color-lgb-black: var(--color-st-noche);
+  --color-lgb-dark: #1a1817;
+  --color-lgb-surface: #1a1817;
+  --color-lgb-red: var(--color-st-borgona);
+  --color-red-700: #92334b;
+  --color-blue-300: var(--color-st-crema);
+  --color-white: var(--color-st-crema);
+  --color-lgb-white: var(--color-st-crema);
+}
+[data-portal] :is([class*="rounded"], .pp-bar, .pp-bar-fill, .pp-sub-bar, .pp-sub-fill, .pp-fecha, .pp-round, .pp-rev-badge) { border-radius: 0; }
+/* La negrita de Coolvetica es ultracondensada: en letra chica no se lee. */
+[data-portal] :is(b, strong, .pp-pct, .pp-label, .pp-round, .pp-rev-badge) { font-weight: 400; }
+/* El borgoña es para fondos: como letra sobre negro no se lee. */
+[data-portal] [class*="text-lgb-red"] { color: var(--color-st-crema); }
+[data-portal] :is(.text-white\/20, .text-white\/25, .text-white\/30, .text-white\/35, .text-white\/40, .text-white\/45, .text-white\/50) { color: rgba(255, 246, 231, 0.65); }
+[data-portal] :is(a, button, summary, label)[class*="text-white/"]:hover { color: var(--color-st-crema); }
+[data-portal] :is(input, textarea)::placeholder { color: rgba(255, 246, 231, 0.6); }
+/* Coolvetica junta demasiado el 1 con la coma ("$1,500"): los precios van sin ese ajuste. */
+.precio { font-kerning: none; letter-spacing: 0; }
+html:has(.menu-studios[open]) { overflow: hidden; }
+@keyframes amanece { from { opacity: 0; } }
+@keyframes abre-rendija { from { clip-path: inset(0 47%); } to { clip-path: inset(0); } }
+/* La rendija se abre conforme entra a la pantalla. Sin soporte o con menos movimiento: ya está abierta. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .rendija { animation: abre-rendija linear both; animation-timeline: view(); animation-range: entry 35% cover 48%; }
+  }
 }
 /* La ALTURA es para las barras HORIZONTALES: sin ella, `width` no las toca y
    se quedan con el grosor default del navegador (16px de rojo). Se notaba en

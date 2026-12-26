@@ -23,7 +23,7 @@ export function FidelidadBanner({ fidelidad }: { fidelidad: FidelidadCliente }) 
             medida pagado de contado.
           </p>
           <p className="text-[12px] text-white/45 mt-1">
-            Cada compra que pagas completa suma a tu nivel — nunca baja.
+            Cada compra que pagas completa suma a tu nivel, y nunca baja.
             {fidelidad.faltanParaSubir != null && (
               <> Te faltan <b className="text-white/60">{fidelidad.faltanParaSubir}</b> más para subir de nivel.</>
             )}

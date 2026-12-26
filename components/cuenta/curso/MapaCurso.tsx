@@ -9,9 +9,9 @@ type Vista = "principal" | "profunda" | "evaluacion" | "capsula";
 
 const VISTAS: { id: Vista; label: string; ayuda: string }[] = [
   { id: "principal", label: "Ruta principal", ayuda: "Lo que necesitas para terminar el curso." },
-  { id: "profunda", label: "📚 Profunda", ayuda: "Teoría a fondo, para cuando te dé curiosidad. Opcional." },
-  { id: "evaluacion", label: "🏆 Evaluaciones", ayuda: "Demuestra lo aprendido. Opcional, pero te da el certificado con mención." },
-  { id: "capsula", label: "⚡ Datos Crack", ayuda: "Ciencia de la docerola en 45 segundos." },
+  { id: "profunda", label: "Profunda", ayuda: "Teoría a fondo, para cuando te dé curiosidad. Opcional." },
+  { id: "evaluacion", label: "Evaluaciones", ayuda: "Demuestra lo aprendido. Opcional, pero te da el certificado con mención." },
+  { id: "capsula", label: "Datos Crack", ayuda: "Ciencia de la docerola en 45 segundos." },
 ];
 
 const enVista = (l: LeccionCliente, v: Vista): boolean => {
@@ -58,7 +58,7 @@ export function MapaCurso({ cursoId, modulos }: { cursoId: string; modulos: Modu
                   return (
                     <Link key={l.id} href={`/cuenta/curso/${cursoId}/leccion/${l.id}`}
                       className="flex items-center gap-3 rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-3 hover:border-white/20 transition-colors">
-                      <span className="w-5 text-center shrink-0" aria-label={et?.label}>{et?.emoji}</span>
+                      <span className="sr-only">{et?.label}</span>
                       <span className="flex-1 min-w-0 text-sm">{l.titulo}</span>
                       {l.opcional && l.etiqueta !== "capsula" && l.etiqueta !== "profunda" && l.etiqueta !== "evaluacion" && (
                         <span className="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-white/40 shrink-0">opcional</span>
