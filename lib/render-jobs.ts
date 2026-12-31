@@ -66,7 +66,7 @@ export interface SeleccionRpp {
 export interface ProblemaRpp {
   /** `alto` rompe un render o un entregable; `bajo` es para tenerlo en cuenta. */
   sev: "alto" | "medio" | "bajo";
-  /** Qué clase de problema: vacio | fuentes | seleccion | micros | tempo | fades. */
+  /** Qué clase de problema: vacio | fuentes | master | seleccion | micros | tempo | fades. */
   clave: string;
   /** Redactado para leerse tal cual, con los números que lo prueban. */
   msg: string;
@@ -116,6 +116,9 @@ export interface OpcionesRender {
   /** Casilla "Renderizado Doble" de REAPER (dos pasadas). Sin valor = el default
    *  de siempre: sí en stems, no en lo demás. */
   doble?: boolean;
+  /** Sólo en 'entregables': sacar nada más ese archivo. Ausente = MP3 y WAV, como
+   *  siempre. Debe coincidir con lo que lee `salidasDe` de reaper-sync/salidas.js. */
+  formato?: "mp3" | "wav";
   /** Sólo en 'stems': todos los plugins de efectos apagados (los instrumentos
    *  virtuales se respetan). Salen en su propia carpeta "… STEMS SIN FX". */
   sinFx?: boolean;

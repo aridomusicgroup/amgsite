@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { X, Loader2, Lock, Check, Send, CreditCard, ArrowLeft, AlertTriangle } from "lucide-react";
 import { RenderOpciones } from "@/components/admin/RenderOpciones";
 import { toast } from "@/lib/toast";
+import { minutosEsperados } from "@/lib/render-en-curso";
 import { minutosCadena } from "@/lib/render-opciones";
 import type { Renderizable, OpcionesRender } from "@/lib/render-jobs";
 
@@ -211,7 +212,7 @@ export function EntregaModal({ proyectoId, tareaId, onCerrar }: {
     : opStems.cadena
       ? minutosCadena(opStems.pistas?.length ?? 0, opStems.doble ?? true)
       : opStems.doble ? 14 : 8;
-  const minutos = (opEnt?.doble ? 20 : 10) + minStems;
+  const minutos = minutosEsperados("entregables", opEnt) + minStems;
 
   return (
     <Marco onCerrar={() => !enviando && onCerrar()}>
@@ -220,7 +221,7 @@ export function EntregaModal({ proyectoId, tareaId, onCerrar }: {
           <p className="text-[10px] uppercase tracking-wider text-lgb-red/80 mb-0.5">Entrega · paso 3 de 3</p>
           <p className="font-coolvetica text-lg truncate">Aviso al cliente · {datos.titulo}</p>
           <p className="text-white/40 text-xs mt-0.5">
-            Se encolan: Entregables{opEnt?.doble ? " (doble)" : ""}
+            Se encolan: Entregables{opEnt?.formato ? ` (sólo ${opEnt.formato.toUpperCase()})` : ""}{opEnt?.doble ? " (doble)" : ""}
             {opEnt?.silenciar?.length ? ` (sin ${opEnt.silenciar.map((s) => s.nombre).join(", ")})` : ""}
             {opStems
               ? ` + Stems${opStems.sinFx ? " sin FX" : ""}${opStems.cadena === "color" ? " con cadena (color)" : opStems.cadena === "completa" ? " con cadena completa" : ""}${opStems.doble ? " (doble)" : ""}`

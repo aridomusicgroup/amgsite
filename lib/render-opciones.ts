@@ -30,6 +30,15 @@ export function esCadenaStems(v: unknown): v is CadenaStems {
   return typeof v === "string" && (CADENAS_STEMS as readonly string[]).includes(v);
 }
 
+export type FormatoEntregable = NonNullable<OpcionesRender["formato"]>;
+
+/** Los entregables que se pueden pedir sueltos; sin elegir ninguno salen los dos. */
+export const FORMATOS_ENTREGABLE: readonly FormatoEntregable[] = ["mp3", "wav"];
+
+export function esFormatoEntregable(v: unknown): v is FormatoEntregable {
+  return typeof v === "string" && (FORMATOS_ENTREGABLE as readonly string[]).includes(v);
+}
+
 /**
  * Cuánto tarda un stem con cadena de bus. Medido el 2026-11-20 en un proyecto real
  * (SIN MIEDO, 212 s, 11 stems, sin doble): con esta fuente REAPER hace UNA PASADA
@@ -142,6 +151,12 @@ export function leerOpciones(raw: unknown): { ok: true; op: OpcionesRender | nul
   }
   if (op.cadena && op.sinFx) {
     return { ok: false, error: "Stems sin FX y stems con cadena de bus se contradicen: sin FX apaga justo la cadena. Elige una." };
+  }
+
+  // Estricto por lo mismo: con un valor raro el script saca los dos archivos.
+  if (b.formato !== undefined && b.formato !== null) {
+    if (!esFormatoEntregable(b.formato)) return { ok: false, error: "El formato elegido no es válido." };
+    op.formato = b.formato;
   }
 
   if (b.musicoId) op.musicoId = String(b.musicoId).trim();

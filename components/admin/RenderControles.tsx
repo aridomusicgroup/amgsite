@@ -226,6 +226,7 @@ export function EnCurso({ job }: { job: RenderJob }) {
   const esperado = minutosEsperados(job.tipo, job.opciones);
   const tarde = min > esperado + 5;
   const etiquetas = [
+    job.opciones?.formato && `sólo ${job.opciones.formato.toUpperCase()}`,
     job.opciones?.doble === true && "doble",
     job.opciones?.sinFx === true && "sin FX",
     job.opciones?.cadena === "color" && "cadena con color",

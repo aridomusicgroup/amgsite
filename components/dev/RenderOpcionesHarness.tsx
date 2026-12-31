@@ -51,6 +51,21 @@ const P_VIEJO: Renderizable = {
   },
 };
 
+/** Con el aviso de canales que van directo al Master, como lo redacta reaper-sync/ruteo.js. */
+const P_DIRECTO: Renderizable = {
+  ...P,
+  inventario: P.inventario && {
+    ...P.inventario,
+    proyectos: P.inventario.proyectos.map((a) => ({
+      ...a,
+      problemas: [{
+        sev: "alto", clave: "master",
+        msg: "2 canales van directo al Master sin pasar por el MIXBUS: “PC GTR” (pista 10), la pista 76 (sin nombre, recibe de “ARMONÍA”). Saldrían sin la cadena de mezcla.",
+      }],
+    })),
+  },
+};
+
 /** Un "tema" de 190 s: intro baja, versos, coros fuertes y un final que se apaga. */
 function ondaSintetica(): OndaDatos {
   const duracion = 190;
@@ -80,12 +95,13 @@ export type EstadoOnda = "sintetica" | "sin" | "vieja" | "lenta" | "omitidos";
 /**
  * Banco de pruebas del cuadro de opciones de un render.
  *  - `?tipo=previo|entregables|musico|stems` y `?viejo=1` (inventario sin ids).
+ *  - `?directo=1`: con canales que se van directo al Master.
  *  - `?onda=sintetica|sin|vieja|lenta|omitidos`: cómo responde la onda.
  *  - `?picos=<base64>&dur=<segundos>`: una onda REAL (la que calcula reaper-sync).
  */
 export function RenderOpcionesHarness({
-  tipo = "stems", viejo = false, onda = "sintetica", picos, dur,
-}: { tipo?: TipoRender; viejo?: boolean; onda?: EstadoOnda; picos?: string; dur?: number }) {
+  tipo = "stems", viejo = false, directo = false, onda = "sintetica", picos, dur,
+}: { tipo?: TipoRender; viejo?: boolean; directo?: boolean; onda?: EstadoOnda; picos?: string; dur?: number }) {
   const [ultimo, setUltimo] = useState<OpcionesRender | null>(null);
 
   const cargarOnda = useMemo(() => {
@@ -105,7 +121,7 @@ export function RenderOpcionesHarness({
     <div className="min-h-screen bg-lgb-black p-4 text-white">
       <pre id="ultimo" className="text-xs text-white/60 whitespace-pre-wrap break-all">{JSON.stringify(ultimo)}</pre>
       <RenderOpciones
-        p={viejo ? P_VIEJO : P} tipo={tipo} cargarOnda={cargarOnda}
+        p={viejo ? P_VIEJO : directo ? P_DIRECTO : P} tipo={tipo} cargarOnda={cargarOnda}
         musicos={[{ id: "m1", nombre: "Martín Montijo", email: "m@x.mx", instrumentos: ["Charchetas"], portalActivo: true }]}
         enviando={false} onCerrar={() => {}} onConfirmar={setUltimo}
       />

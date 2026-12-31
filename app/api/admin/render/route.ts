@@ -88,6 +88,9 @@ export async function POST(req: NextRequest) {
   if (tipo !== "stems" && op.op?.cadena) {
     return NextResponse.json({ error: "Sólo los stems pueden pasar por la cadena de bus." }, { status: 400 });
   }
+  if (tipo !== "entregables" && op.op?.formato) {
+    return NextResponse.json({ error: "Sólo los entregables permiten elegir MP3 o WAV." }, { status: 400 });
+  }
   // Silenciar canales es de las mezclas. En stems ya se elige qué pistas salen,
   // y cuadrar a la rejilla no renderiza audio.
   if ((tipo === "stems" || tipo === "cuantizar") && op.op?.silenciar) {

@@ -104,6 +104,9 @@ export async function POST(req: NextRequest) {
   if (stems?.ok && stems.op?.silenciar) {
     return NextResponse.json({ error: "En los stems no se silencian canales: elige qué pistas salen." }, { status: 400 });
   }
+  if (stems?.ok && stems.op?.formato) {
+    return NextResponse.json({ error: "El formato (MP3 o WAV) sólo se elige en los entregables." }, { status: 400 });
+  }
 
   const marca: MarcaEntrega = { lote: randomUUID(), avisar: b.avisar === true, conPago: b.conPago === true };
 

@@ -11,7 +11,7 @@ import type {
 } from "@/lib/render-jobs";
 import {
   LIMITE_CADENA_MIN, MIN_POR_STEM_CADENA, minutosCadena, nombresSoloRetorno, pistasEfectivas, type CadenaStems,
-  PISTAS_LIBRES_DEFAULT, PISTAS_LIBRES_MAX, PISTAS_LIBRES_MIN,
+  PISTAS_LIBRES_DEFAULT, PISTAS_LIBRES_MAX, PISTAS_LIBRES_MIN, type FormatoEntregable,
 } from "@/lib/render-opciones";
 import { SilenciarPistas } from "@/components/admin/SilenciarPistas";
 import { OndaRango, TOPE_SIN_ONDA, ejeDe } from "@/components/admin/OndaRango";
@@ -42,6 +42,13 @@ const FORMATO: Record<TipoRender, string> = {
   musico: "WAV 16-bit · 44.1 kHz · con BPM y tonalidad en el nombre",
   cuantizar: "Proyecto nuevo “… AUTO.rpp” al lado. El tuyo no se toca.",
 };
+
+/** Lo que puede salir en los entregables. null = los dos, lo de siempre. */
+const ELECCION_FORMATO: { valor: FormatoEntregable | null; nombre: string; detalle: string }[] = [
+  { valor: null, nombre: "MP3 y WAV", detalle: FORMATO.entregables },
+  { valor: "mp3", nombre: "Sólo MP3", detalle: "MP3 320 kbps · 48 kHz" },
+  { valor: "wav", nombre: "Sólo WAV", detalle: "WAV 32-bit float · 48 kHz" },
+];
 
 type ModoRango = "todo" | "seleccion" | "marcadores" | "manual";
 
@@ -182,6 +189,8 @@ export function RenderOpciones({
   // siempre (el script lo prendía solo); en lo demás, apagado como siempre.
   const [doble, setDoble] = useState(tipo === "stems");
   const [sinFx, setSinFx] = useState(false);
+  // Entregables: cuál archivo sacar. Arranca en los dos, como siempre.
+  const [formato, setFormato] = useState<FormatoEntregable | null>(null);
   // Cadena de bus (sólo stems): que pasen por sub-bus → VCA → MIXBUS en vez de salir
   // antes de ella. null = como siempre. No se combina con "sin FX" (apagaría justo
   // la cadena), así que cada una deshabilita a la otra.
@@ -316,6 +325,7 @@ export function RenderOpciones({
     if (tipo === "stems") op.pistas = [...efectivas];
     if (tipo !== "cuantizar") op.doble = doble;
     if (tipo === "stems" && sinFx) op.sinFx = true;
+    if (tipo === "entregables" && formato) op.formato = formato;
     if (cadenaActiva) op.cadena = cadenaActiva;
     if (puedeSilenciar && silenciadas.size) {
       op.silenciar = pistas.flatMap((t) => (t.id && silenciadas.has(t.id) ? [{ id: t.id, nombre: t.nombre }] : []));
@@ -353,7 +363,9 @@ export function RenderOpciones({
             <p className="font-coolvetica text-lg truncate">
               {TITULO[tipo]} · {p.titulo}
             </p>
-            <p className="text-white/40 text-xs mt-0.5">{FORMATO[tipo]}</p>
+            <p className="text-white/40 text-xs mt-0.5">
+              {tipo === "entregables" ? ELECCION_FORMATO.find((f) => f.valor === formato)?.detalle : FORMATO[tipo]}
+            </p>
           </div>
           <button onClick={onCerrar} className="text-white/40 hover:text-white cursor-pointer shrink-0">
             <X size={18} />
@@ -370,6 +382,18 @@ export function RenderOpciones({
             <Aviso>{p.inventario.error}</Aviso>
           ) : (
             <>
+              {tipo === "entregables" && (
+                <Seccion titulo="Qué archivos salen">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1">
+                    {ELECCION_FORMATO.map((f) => (
+                      <Opcion key={f.nombre} activo={formato === f.valor} onClick={() => setFormato(f.valor)}>
+                        {f.nombre}
+                      </Opcion>
+                    ))}
+                  </div>
+                </Seccion>
+              )}
+
               <Seccion titulo="Proyecto base" nota={`${archivos.length} archivo(s) en la carpeta`}>
                 <div className="flex flex-col gap-1">
                   {archivos.map((a, i) => (

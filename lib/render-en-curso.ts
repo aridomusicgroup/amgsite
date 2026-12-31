@@ -17,12 +17,16 @@ export const MINUTOS_RENDER = { previo: 4, entregables: 10, stems: 6, musico: 4,
 
 /**
  * Minutos que suele tardar. Los stems ya cuentan como dobles salvo que se
- * haya apagado; en lo demás, "doble" son dos pasadas.
+ * haya apagado; en lo demás, "doble" son dos pasadas. Los entregables son un
+ * render por archivo: pedir sólo el MP3 o sólo el WAV es la mitad.
  */
-export function minutosEsperados(tipo: string, opciones: { doble?: boolean } | null | undefined): number {
+export function minutosEsperados(
+  tipo: string, opciones: { doble?: boolean; formato?: string } | null | undefined,
+): number {
   const base = (MINUTOS_RENDER as Record<string, number>)[tipo] ?? 8;
   const doble = opciones?.doble ?? tipo === "stems";
-  return Math.round(base * (doble && tipo !== "stems" ? 2 : 1));
+  const unSoloArchivo = tipo === "entregables" && Boolean(opciones?.formato);
+  return Math.round(base * (doble && tipo !== "stems" ? 2 : 1) * (unSoloArchivo ? 0.5 : 1));
 }
 
 /** El mismo plazo con que la barredora de reaper-sync suelta un render atorado. */
@@ -76,6 +80,7 @@ const FASE: Record<string, FaseRender> = { pendiente: "cola", renderizando: "pro
 interface OpcionesLeidas {
   avisar?: unknown;
   doble?: unknown;
+  formato?: unknown;
   trabajo?: unknown;
   entrega?: { lote?: unknown; avisar?: unknown; cerrado?: unknown } | null;
 }
@@ -160,7 +165,7 @@ export function rendersEnCursoParaCliente(filas: FilaRender[], ahora: number, fi
       previoNum: j.previo_num === null || j.previo_num === undefined ? null : Number(j.previo_num),
       fase: FASE[j.estado] ?? "terminando",
       desde: j.created_at,
-      esperadoMin: minutosEsperados(j.tipo, opcionesDe(j) as { doble?: boolean }),
+      esperadoMin: minutosEsperados(j.tipo, opcionesDe(j) as { doble?: boolean; formato?: string }),
       tareaId: j.tarea_id ?? null,
     }))
     .sort((a, b) => Date.parse(a.desde) - Date.parse(b.desde));
